@@ -4,12 +4,51 @@ import { memo, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { CakeConfig } from '@/lib/types';
+import { CakeTopper } from '@/components/scene/cake-topper';
 
-const TIER_HEIGHT = 0.48;
-const TIER_GAP = 0.06;
-const BODY_HEIGHT = 0.44;
-const FROSTING_HEIGHT = 0.1;
-const BODY_COLORS = ['#2b2034', '#211827'];
+const TIER_HEIGHT = 0.62;
+const TIER_GAP = 0.08;
+const BODY_HEIGHT = 0.54;
+const FROSTING_HEIGHT = 0.16;
+const BODY_COLORS = ['#ee8fc8', '#e97fbe', '#f29ccf'];
+
+type Drip = {
+  key: string;
+  position: [number, number, number];
+  radius: number;
+  height: number;
+};
+
+function mulberry32(seed: number) {
+  let value = seed || 1;
+
+  return () => {
+    value += 0x6d2b79f5;
+    let t = Math.imul(value ^ (value >>> 15), value | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function createDrips(radius: number, tierY: number, seed: number): Drip[] {
+  const random = mulberry32(seed + 17);
+  const dripCount = Math.max(10, Math.round(radius * 5));
+
+  return Array.from({ length: dripCount }, (_, index) => {
+    const angle = (index / dripCount) * Math.PI * 2 + (random() - 0.5) * 0.1;
+    const dripRadius = 0.055 + random() * 0.03;
+    const dripHeight = 0.17 + random() * 0.18;
+    const edgeRadius = radius + 0.015;
+    const y = tierY + BODY_HEIGHT / 2 + FROSTING_HEIGHT / 2 - dripHeight * 0.46;
+
+    return {
+      key: `${seed}-${index}`,
+      position: [Math.cos(angle) * edgeRadius, y, Math.sin(angle) * edgeRadius],
+      radius: dripRadius,
+      height: dripHeight
+    };
+  });
+}
 
 type CakeMeshProps = {
   config: CakeConfig;
@@ -22,7 +61,7 @@ export const CakeMesh = memo(function CakeMesh({ config, candlesOut }: CakeMeshP
     const heightSpan = (count - 1) * (TIER_HEIGHT + TIER_GAP);
 
     return Array.from({ length: count }, (_, index) => {
-      const radius = Math.max(0.78, 1.85 - index * 0.16);
+      const radius = Math.max(0.88, 2.45 - index * 0.2);
       const y = index * (TIER_HEIGHT + TIER_GAP) - heightSpan / 2;
 
       return { radius, y };
@@ -30,50 +69,84 @@ export const CakeMesh = memo(function CakeMesh({ config, candlesOut }: CakeMeshP
   }, [config.layers]);
 
   const topTier = tiers[tiers.length - 1];
-  const candleRingRadius = Math.max(0.68, (topTier?.radius ?? 1.8) - 0.28);
+  const candleRingRadius = Math.max(0.72, (topTier?.radius ?? 2.2) - 0.38);
   const candleCount = Math.max(1, config.candles);
 
   const candles = useMemo(() => {
-    const topY = (topTier?.y ?? 0) + TIER_HEIGHT / 2 + 0.12;
+    const topY = (topTier?.y ?? 0) + BODY_HEIGHT / 2 + FROSTING_HEIGHT + 0.06;
 
     return Array.from({ length: candleCount }, (_, index) => {
       const angle = (index / candleCount) * Math.PI * 2;
 
       return {
-        position: [Math.cos(angle) * candleRingRadius, topY + 0.1, Math.sin(angle) * candleRingRadius] as [number, number, number],
+        position: [Math.cos(angle) * candleRingRadius, topY + 0.18, Math.sin(angle) * candleRingRadius] as [number, number, number],
         seed: index
       };
     });
   }, [candleCount, candleRingRadius, topTier?.y]);
+
+  const drips = useMemo(() => {
+    return tiers.flatMap((tier, index) => createDrips(tier.radius, tier.y, index));
+  }, [tiers]);
+
+  const topperWidth = Math.max(3.2, Math.min(4.8, Math.max(config.cakeName.length * 0.17, config.cakeText.length * 0.11)));
+  const topperY = (topTier?.y ?? 0) + BODY_HEIGHT / 2 + FROSTING_HEIGHT + 1.12;
 
   return (
     <group>
       {tiers.map((tier, index) => (
         <group key={`${tier.radius}-${index}`} position={[0, tier.y, 0]}>
           <mesh castShadow receiveShadow>
-            <cylinderGeometry args={[tier.radius, tier.radius - 0.04, BODY_HEIGHT, 64]} />
+            <cylinderGeometry args={[tier.radius, tier.radius - 0.06, BODY_HEIGHT, 72]} />
             <meshPhysicalMaterial
               color={BODY_COLORS[index % BODY_COLORS.length]}
-              roughness={0.96}
-              metalness={0.03}
-              clearcoat={0.08}
+              roughness={0.9}
+              metalness={0.02}
+              clearcoat={0.04}
             />
           </mesh>
           <mesh position={[0, BODY_HEIGHT / 2 - 0.01, 0]}>
-            <cylinderGeometry args={[tier.radius + 0.02, tier.radius + 0.02, FROSTING_HEIGHT, 64]} />
+            <cylinderGeometry args={[tier.radius + 0.04, tier.radius + 0.06, FROSTING_HEIGHT, 72]} />
             <meshPhysicalMaterial
               color={config.frostingColor}
-              roughness={config.roughness}
-              metalness={config.metalness}
-              clearcoat={0.56}
-              clearcoatRoughness={0.12}
+              roughness={Math.min(0.9, config.roughness + 0.12)}
+              metalness={config.metalness * 0.35}
+              clearcoat={0.72}
+              clearcoatRoughness={0.08}
             />
           </mesh>
+          {drips
+            .filter((drip) => drip.key.startsWith(`${index}-`))
+            .map((drip) => (
+              <mesh key={drip.key} position={drip.position} castShadow receiveShadow>
+                <cylinderGeometry args={[drip.radius * 1.04, drip.radius * 0.9, drip.height, 10]} />
+                <meshPhysicalMaterial
+                  color={config.frostingColor}
+                  roughness={Math.min(0.88, config.roughness + 0.08)}
+                  metalness={config.metalness * 0.22}
+                  clearcoat={0.55}
+                  clearcoatRoughness={0.12}
+                />
+              </mesh>
+            ))}
         </group>
       ))}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, (topTier?.y ?? 0) - 0.04, 0]}>
-        <circleGeometry args={[Math.max(2.2, (topTier?.radius ?? 1.8) + 0.45), 64]} />
-        <meshStandardMaterial color="#0d0e14" roughness={1} metalness={0.03} />
+      <group position={[0, (tiers[0]?.y ?? 0) - BODY_HEIGHT / 2 - 0.18, 0]}>
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.05, 0]} receiveShadow>
+          <cylinderGeometry args={[3.16, 3.28, 0.16, 80]} />
+          <meshPhysicalMaterial color="#f2ede7" roughness={0.94} metalness={0.02} clearcoat={0.04} />
+        </mesh>
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, 0]} receiveShadow>
+          <cylinderGeometry args={[2.92, 3.02, 0.08, 80]} />
+          <meshPhysicalMaterial color="#dfd7cf" roughness={0.9} metalness={0.04} clearcoat={0.05} />
+        </mesh>
+      </group>
+      {config.cakeName.trim() || config.cakeText.trim() ? (
+        <CakeTopper cakeName={config.cakeName} cakeText={config.cakeText} position={[0, topperY, 0]} width={topperWidth} />
+      ) : null}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, (topTier?.y ?? 0) + BODY_HEIGHT / 2 + 0.02, 0]}>
+        <circleGeometry args={[Math.max(1.6, (topTier?.radius ?? 2.2) * 0.86), 64]} />
+        <meshStandardMaterial color="#f3ece6" roughness={0.88} metalness={0.02} />
       </mesh>
       {candles.map((candle) => (
         <Candle key={candle.seed} position={candle.position} blown={candlesOut} seed={candle.seed} />
@@ -104,15 +177,15 @@ function Candle({ position, blown, seed }: CandleProps) {
   return (
     <group position={position}>
       <mesh castShadow>
-        <cylinderGeometry args={[0.06, 0.07, 0.34, 14]} />
-        <meshPhysicalMaterial color="#f2efe8" roughness={0.48} metalness={0.02} />
+        <cylinderGeometry args={[0.055, 0.065, 0.44, 14]} />
+        <meshPhysicalMaterial color="#f7f2ea" roughness={0.42} metalness={0.02} clearcoat={0.08} />
       </mesh>
-      <mesh ref={flameRef} position={[0, 0.28, 0]}>
-        <coneGeometry args={[0.1, 0.24, 14]} />
+      <mesh ref={flameRef} position={[0, 0.37, 0]}>
+        <coneGeometry args={[0.11, 0.28, 14]} />
         <meshStandardMaterial
           color={blown ? '#334155' : '#ffd68a'}
           emissive={blown ? '#000000' : '#ff9f2f'}
-          emissiveIntensity={blown ? 0 : 1.8}
+          emissiveIntensity={blown ? 0 : 2}
           transparent
           opacity={blown ? 0 : 1}
           roughness={0.25}

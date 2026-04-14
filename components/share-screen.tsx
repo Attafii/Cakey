@@ -12,7 +12,7 @@ import { useCakeStore } from '@/lib/store/cake-store';
 const CakeCanvas = dynamic(() => import('@/components/scene/cake-canvas').then((module) => module.CakeCanvas), {
   ssr: false,
   loading: () => (
-    <div className="grid h-full min-h-[34rem] place-items-center rounded-[32px] border border-white/12 bg-white/5 text-sm text-white/55">
+    <div className="grid h-full min-h-[42rem] place-items-center rounded-[32px] border border-white/12 bg-white/5 text-sm text-white/55 lg:h-[calc(100vh-3rem)] lg:min-h-[46rem]">
       Loading the gift scene...
     </div>
   )
@@ -56,7 +56,7 @@ export function ShareScreen({ initialRecord }: ShareScreenProps) {
   return (
     <main className="relative isolate min-h-screen overflow-hidden px-4 py-6 sm:px-6 lg:px-8">
       <div className="mx-auto grid max-w-7xl gap-6 lg:grid-cols-[minmax(320px,420px)_1fr] lg:items-start">
-        <div className="space-y-5">
+        <div className="order-2 space-y-5 lg:order-1">
           <motion.div initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.05, type: 'spring', stiffness: 120, damping: 18 }}>
             <p className="text-xs uppercase tracking-[0.34em] text-white/45">Attafii.dev gift experience</p>
             <h1 className="mt-3 font-display text-5xl tracking-tight text-white sm:text-6xl">Cakey</h1>
@@ -96,7 +96,7 @@ export function ShareScreen({ initialRecord }: ShareScreenProps) {
           </ControlPanel>
         </div>
 
-        <div className="relative min-h-[34rem] overflow-hidden rounded-[32px] border border-white/12 bg-white/5 shadow-glass">
+        <div className="order-1 relative min-h-[42rem] overflow-hidden rounded-[32px] border border-white/12 bg-white/5 shadow-glass lg:sticky lg:top-6 lg:h-[calc(100vh-3rem)] lg:min-h-[46rem] lg:order-2 lg:self-start">
           <CakeCanvas />
           <AnimatePresence>
             {revealed ? <WishCard key={shareId ?? initialRecord.id} message={config.message} shareId={shareId ?? initialRecord.id} /> : null}

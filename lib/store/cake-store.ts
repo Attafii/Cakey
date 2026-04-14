@@ -20,6 +20,8 @@ type CakeStore = {
   setFrostingColor: (color: string) => void;
   setMetalness: (metalness: number) => void;
   setRoughness: (roughness: number) => void;
+  setCakeName: (cakeName: string) => void;
+  setCakeText: (cakeText: string) => void;
   setMessage: (message: string) => void;
   setShareIdentity: (shareId: string | null) => void;
   setListening: (listening: boolean) => void;
@@ -61,6 +63,12 @@ export const useCakeStore = create<CakeStore>((set, get) => ({
   },
   setRoughness: (roughness) => {
     set((state) => ({ config: mergeConfig(state.config, { roughness }) }));
+  },
+  setCakeName: (cakeName) => {
+    set((state) => ({ config: mergeConfig(state.config, { cakeName }) }));
+  },
+  setCakeText: (cakeText) => {
+    set((state) => ({ config: mergeConfig(state.config, { cakeText }) }));
   },
   setMessage: (message) => {
     set((state) => ({ config: mergeConfig(state.config, { message }) }));

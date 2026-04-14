@@ -45,10 +45,12 @@ npm run dev
 
 ## What’s Implemented
 
-- Procedural layered cake geometry with customizable frosting color and material response.
+- Procedural layered cake geometry with customizable frosting color and a more realistic dripping icing shape.
+- Cake-top name and subtitle fields that render as a floating topper above the cake.
 - Real-time microphone blow detection that extinguishes candles.
 - Confetti burst and Framer Motion wish-card reveal after the blow-out threshold is hit.
 - Glassmorphic control panels with 32px radii and blur-heavy styling.
+- Orbit, zoom, and pan controls so users can inspect the entire cake in the editor.
 - Supabase-backed JSON storage and unique shareable URLs.
 
 ## Notes

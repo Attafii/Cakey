@@ -11,7 +11,7 @@ import { useCakeStore } from '@/lib/store/cake-store';
 const CakeCanvas = dynamic(() => import('@/components/scene/cake-canvas').then((module) => module.CakeCanvas), {
   ssr: false,
   loading: () => (
-    <div className="grid h-full min-h-[34rem] place-items-center rounded-[32px] border border-white/12 bg-white/5 text-sm text-white/55">
+    <div className="grid h-full min-h-[42rem] place-items-center rounded-[32px] border border-white/12 bg-white/5 text-sm text-white/55 lg:h-[calc(100vh-3rem)] lg:min-h-[46rem]">
       Loading the cake laboratory...
     </div>
   )
@@ -86,6 +86,8 @@ export function StudioScreen() {
   const setFrostingColor = useCakeStore((state) => state.setFrostingColor);
   const setMetalness = useCakeStore((state) => state.setMetalness);
   const setRoughness = useCakeStore((state) => state.setRoughness);
+  const setCakeName = useCakeStore((state) => state.setCakeName);
+  const setCakeText = useCakeStore((state) => state.setCakeText);
   const setMessage = useCakeStore((state) => state.setMessage);
 
   const [publishedLink, setPublishedLink] = useState<string | null>(null);
@@ -116,7 +118,7 @@ export function StudioScreen() {
   return (
     <main className="relative isolate min-h-screen overflow-hidden px-4 py-6 sm:px-6 lg:px-8">
       <div className="mx-auto grid max-w-7xl gap-6 lg:grid-cols-[minmax(320px,420px)_1fr] lg:items-start">
-        <div className="space-y-5">
+        <div className="order-2 space-y-5 lg:order-1">
           <motion.div initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.05, type: 'spring', stiffness: 120, damping: 18 }}>
             <p className="text-xs uppercase tracking-[0.34em] text-white/45">Attafii.dev gift laboratory</p>
             <h1 className="mt-3 font-display text-5xl tracking-tight text-white sm:text-6xl">Cakey</h1>
@@ -153,6 +155,36 @@ export function StudioScreen() {
                   </label>
                 </div>
               </div>
+
+              <label className="grid gap-2">
+                <div className="flex items-center justify-between text-sm text-white/72">
+                  <span>Name on top</span>
+                  <span className="font-mono text-xs text-white/45">{config.cakeName.length}/32</span>
+                </div>
+                <input
+                  type="text"
+                  value={config.cakeName}
+                  onChange={(event) => setCakeName(event.target.value)}
+                  maxLength={32}
+                  className="rounded-[24px] border border-white/12 bg-white/6 px-4 py-3 text-sm leading-6 text-white placeholder:text-white/30 outline-none transition focus:border-white/30 focus:ring-2 focus:ring-white/15"
+                  placeholder="Happy Birthday, Maya"
+                />
+              </label>
+
+              <label className="grid gap-2">
+                <div className="flex items-center justify-between text-sm text-white/72">
+                  <span>Top text</span>
+                  <span className="font-mono text-xs text-white/45">{config.cakeText.length}/72</span>
+                </div>
+                <textarea
+                  value={config.cakeText}
+                  onChange={(event) => setCakeText(event.target.value)}
+                  rows={3}
+                  maxLength={72}
+                  className="min-h-24 rounded-[24px] border border-white/12 bg-white/6 px-4 py-3 text-sm leading-6 text-white placeholder:text-white/30 outline-none transition focus:border-white/30 focus:ring-2 focus:ring-white/15"
+                  placeholder="Wishing you the sweetest day."
+                />
+              </label>
 
               <label className="grid gap-2">
                 <div className="flex items-center justify-between text-sm text-white/72">
@@ -202,7 +234,7 @@ export function StudioScreen() {
           </ControlPanel>
         </div>
 
-        <div className="relative min-h-[34rem] overflow-hidden rounded-[32px] border border-white/12 bg-white/5 shadow-glass">
+        <div className="order-1 relative min-h-[42rem] overflow-hidden rounded-[32px] border border-white/12 bg-white/5 shadow-glass lg:sticky lg:top-6 lg:h-[calc(100vh-3rem)] lg:min-h-[46rem] lg:order-2 lg:self-start">
           <CakeCanvas />
         </div>
       </div>

@@ -4,6 +4,8 @@ export type CakeConfig = {
   frostingColor: string;
   metalness: number;
   roughness: number;
+  cakeName: string;
+  cakeText: string;
   message: string;
 };
 
