@@ -1,0 +1,108 @@
+'use client';
+
+import dynamic from 'next/dynamic';
+import { AnimatePresence, motion } from 'framer-motion';
+import { useEffect } from 'react';
+import type { CakeRecord } from '@/lib/types';
+import { ControlPanel } from '@/components/ui/control-panel';
+import { WishCard } from '@/components/ui/wish-card';
+import { useBlowDetection } from '@/lib/audio';
+import { useCakeStore } from '@/lib/store/cake-store';
+
+const CakeCanvas = dynamic(() => import('@/components/scene/cake-canvas').then((module) => module.CakeCanvas), {
+  ssr: false,
+  loading: () => (
+    <div className="grid h-full min-h-[34rem] place-items-center rounded-[32px] border border-white/12 bg-white/5 text-sm text-white/55">
+      Loading the gift scene...
+    </div>
+  )
+});
+
+type ShareScreenProps = {
+  initialRecord: CakeRecord;
+};
+
+export function ShareScreen({ initialRecord }: ShareScreenProps) {
+  const hydrateConfig = useCakeStore((state) => state.hydrateConfig);
+  const setShareIdentity = useCakeStore((state) => state.setShareIdentity);
+  const setRevealed = useCakeStore((state) => state.setRevealed);
+  const triggerConfetti = useCakeStore((state) => state.triggerConfetti);
+  const setListening = useCakeStore((state) => state.setListening);
+  const setMicLevel = useCakeStore((state) => state.setMicLevel);
+  const config = useCakeStore((state) => state.config);
+  const revealed = useCakeStore((state) => state.revealed);
+  const shareId = useCakeStore((state) => state.shareId);
+
+  useEffect(() => {
+    hydrateConfig(initialRecord.config);
+    setShareIdentity(initialRecord.id);
+    setRevealed(false);
+  }, [hydrateConfig, initialRecord.config, initialRecord.id, setRevealed, setShareIdentity]);
+
+  const { start, stop, level, listening, error } = useBlowDetection(() => {
+    setRevealed(true);
+    triggerConfetti();
+    stop();
+  });
+
+  useEffect(() => {
+    setMicLevel(level);
+  }, [level, setMicLevel]);
+
+  useEffect(() => {
+    setListening(listening);
+  }, [listening, setListening]);
+
+  return (
+    <main className="relative isolate min-h-screen overflow-hidden px-4 py-6 sm:px-6 lg:px-8">
+      <div className="mx-auto grid max-w-7xl gap-6 lg:grid-cols-[minmax(320px,420px)_1fr] lg:items-start">
+        <div className="space-y-5">
+          <motion.div initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.05, type: 'spring', stiffness: 120, damping: 18 }}>
+            <p className="text-xs uppercase tracking-[0.34em] text-white/45">Attafii.dev gift experience</p>
+            <h1 className="mt-3 font-display text-5xl tracking-tight text-white sm:text-6xl">Cakey</h1>
+            <p className="mt-4 max-w-md text-sm leading-6 text-white/68">
+              The wish is locked inside the scene. The recipient must blow out the candles to reveal the message.
+            </p>
+          </motion.div>
+
+          <ControlPanel title="Blow to unlock" subtitle="Microphone input is monitored in real time to detect a strong exhale over the candle flames.">
+            <div className="space-y-4">
+              <p className="text-sm leading-6 text-white/70">
+                Enable the microphone, then blow toward the candle flames. A confetti burst and glass card appear only after the burn-out threshold is detected.
+              </p>
+              <button
+                type="button"
+                onClick={start}
+                disabled={listening || revealed}
+                className="inline-flex items-center justify-center rounded-full border border-white/14 bg-white px-5 py-3 text-sm font-medium text-slate-950 transition hover:scale-[1.01] hover:bg-white/95 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {revealed ? 'Wish unlocked' : listening ? 'Listening…' : 'Enable microphone'}
+              </button>
+              <div className="space-y-2">
+                <div className="flex items-center justify-between text-sm text-white/70">
+                  <span>Blow level</span>
+                  <span className="font-mono text-xs text-white/45">{Math.round(level * 100)}%</span>
+                </div>
+                <div className="h-2 overflow-hidden rounded-full bg-white/10">
+                  <motion.div
+                    animate={{ width: `${Math.min(100, Math.round(level * 280))}%` }}
+                    transition={{ type: 'spring', stiffness: 160, damping: 24 }}
+                    className="h-full rounded-full bg-gradient-to-r from-white/25 via-white to-amber-200"
+                  />
+                </div>
+              </div>
+              {error ? <p className="text-sm leading-6 text-amber-200/90">{error}</p> : null}
+            </div>
+          </ControlPanel>
+        </div>
+
+        <div className="relative min-h-[34rem] overflow-hidden rounded-[32px] border border-white/12 bg-white/5 shadow-glass">
+          <CakeCanvas />
+          <AnimatePresence>
+            {revealed ? <WishCard key={shareId ?? initialRecord.id} message={config.message} shareId={shareId ?? initialRecord.id} /> : null}
+          </AnimatePresence>
+        </div>
+      </div>
+    </main>
+  );
+}

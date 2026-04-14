@@ -1,2 +1,57 @@
 # Cakey
-Cakey..Bake and share
+
+Cakey is a glassmorphic 3D gift experience for the attafii.dev ecosystem. It lets a sender customize a birthday cake in a Next.js 14 studio, store the config in Supabase, and share a unique URL that only reveals the message after the recipient blows out the candles in the 3D scene.
+
+## Stack
+
+- Next.js 14 App Router
+- React Three Fiber and @react-three/drei
+- Zustand for shared UI and scene state
+- Tailwind CSS for the glassmorphic interface
+- Framer Motion for UI and wish-card animation
+- Supabase for storing and loading cake configs
+
+## Routes
+
+- `/` is the cake studio.
+- `/:id` loads a shared wish experience.
+- `/api/cakes` creates a new cake config.
+- `/api/cakes/[id]` retrieves a stored cake config.
+
+## Local Setup
+
+1. Install dependencies.
+
+```bash
+npm install
+```
+
+2. Copy `.env.example` to `.env.local` and set the Supabase values.
+
+3. Create the Supabase table by running `supabase/migrations/0001_create_cake_configs.sql`.
+
+4. Start the app.
+
+```bash
+npm run dev
+```
+
+## Environment Variables
+
+- `NEXT_PUBLIC_SUPABASE_URL`
+- `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+- `SUPABASE_SERVICE_ROLE_KEY`
+- `NEXT_PUBLIC_SITE_URL`
+
+## What’s Implemented
+
+- Procedural layered cake geometry with customizable frosting color and material response.
+- Real-time microphone blow detection that extinguishes candles.
+- Confetti burst and Framer Motion wish-card reveal after the blow-out threshold is hit.
+- Glassmorphic control panels with 32px radii and blur-heavy styling.
+- Supabase-backed JSON storage and unique shareable URLs.
+
+## Notes
+
+- The share URL is generated as `/${id}` so it matches the intended `wishbake.attafii.dev/[id]` shape.
+- The microphone experience requires a user gesture to start, which is why the shared page has an explicit enable button.
