@@ -2,6 +2,7 @@ export type CakeConfig = {
   layers: number;
   candles: number;
   frostingColor: string;
+  cakeColor: string;
   metalness: number;
   roughness: number;
   cakeName: string;

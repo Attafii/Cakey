@@ -1,6 +1,6 @@
-import { normalizeCakeConfig } from '@/lib/cake-config';
-import { getSupabaseAdmin } from '@/lib/supabase/admin';
-import type { CakeConfig, CakeRecord } from '@/lib/types';
+import { normalizeCakeConfig } from '../cake-config';
+import { getSupabaseAdmin } from './admin';
+import type { CakeConfig, CakeRecord } from '../types';
 
 const TABLE_NAME = 'cake_configs';
 

@@ -3,13 +3,13 @@
 import dynamic from 'next/dynamic';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useEffect } from 'react';
-import type { CakeRecord } from '@/lib/types';
-import { ControlPanel } from '@/components/ui/control-panel';
-import { WishCard } from '@/components/ui/wish-card';
-import { useBlowDetection } from '@/lib/audio';
-import { useCakeStore } from '@/lib/store/cake-store';
+import type { CakeRecord } from '../lib/types';
+import { ControlPanel } from './ui/control-panel';
+import { WishCard } from './ui/wish-card';
+import { useBlowDetection } from '../lib/audio';
+import { useCakeStore } from '../lib/store/cake-store';
 
-const CakeCanvas = dynamic(() => import('@/components/scene/cake-canvas').then((module) => module.CakeCanvas), {
+const CakeCanvas = dynamic(() => import('./scene/cake-canvas').then((module) => module.CakeCanvas), {
   ssr: false,
   loading: () => (
     <div className="grid h-full min-h-[42rem] place-items-center rounded-[32px] border border-white/12 bg-white/5 text-sm text-white/55 lg:h-[calc(100vh-3rem)] lg:min-h-[46rem]">

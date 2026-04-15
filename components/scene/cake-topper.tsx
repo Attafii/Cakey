@@ -1,7 +1,8 @@
 'use client';
 
 import { Billboard } from '@react-three/drei';
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
+import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 
 type CakeTopperProps = {
@@ -11,23 +12,6 @@ type CakeTopperProps = {
   width?: number;
   height?: number;
 };
-
-function drawRoundedRect(
-  context: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  width: number,
-  height: number,
-  radius: number
-) {
-  context.beginPath();
-  context.moveTo(x + radius, y);
-  context.arcTo(x + width, y, x + width, y + height, radius);
-  context.arcTo(x + width, y + height, x, y + height, radius);
-  context.arcTo(x, y + height, x, y, radius);
-  context.arcTo(x, y, x + width, y, radius);
-  context.closePath();
-}
 
 function wrapText(context: CanvasRenderingContext2D, text: string, maxWidth: number, maxLines: number) {
   const words = text.split(/\s+/).filter(Boolean);
@@ -66,9 +50,11 @@ export function CakeTopper({
   cakeName,
   cakeText,
   position,
-  width = 3.8,
-  height = 1.25
+  width = 3.2,
+  height = 0.98
 }: CakeTopperProps) {
+  const groupRef = useRef<THREE.Group>(null);
+
   const texture = useMemo(() => {
     const canvas = document.createElement('canvas');
     canvas.width = 1600;
@@ -81,29 +67,22 @@ export function CakeTopper({
 
     context.clearRect(0, 0, canvas.width, canvas.height);
 
-    drawRoundedRect(context, 42, 42, canvas.width - 84, canvas.height - 84, 92);
-    context.fillStyle = 'rgba(247, 243, 238, 0.88)';
-    context.fill();
-    context.strokeStyle = 'rgba(255, 255, 255, 0.54)';
-    context.lineWidth = 10;
-    context.stroke();
-
-    context.shadowColor = 'rgba(30, 20, 38, 0.12)';
-    context.shadowBlur = 36;
+    context.shadowColor = 'rgba(18, 18, 28, 0.26)';
+    context.shadowBlur = 20;
     context.fillStyle = '#6b5373';
     context.textAlign = 'center';
     context.textBaseline = 'middle';
 
     const name = cakeName || 'Happy Birthday';
     context.font = 'italic 700 118px Georgia';
-    context.fillText(name, canvas.width / 2, 250);
+    context.fillText(name, canvas.width / 2, 240);
 
     context.shadowBlur = 0;
     context.fillStyle = '#82647d';
     context.font = '600 42px Arial';
     const messageLines = wrapText(context, cakeText || 'Wishing you the sweetest day.', 1180, 2);
 
-    const startY = messageLines.length === 1 ? 402 : 388;
+    const startY = messageLines.length === 1 ? 392 : 378;
     messageLines.forEach((line, index) => {
       context.fillText(line, canvas.width / 2, startY + index * 58);
     });
@@ -118,18 +97,25 @@ export function CakeTopper({
 
   useEffect(() => () => texture.dispose(), [texture]);
 
+  useFrame(({ clock }) => {
+    const group = groupRef.current;
+    if (!group) {
+      return;
+    }
+
+    const bob = Math.sin(clock.elapsedTime * 1.7) * 0.035;
+    group.position.set(position[0], position[1] + bob, position[2]);
+    group.rotation.set(Math.sin(clock.elapsedTime * 0.55) * 0.008, 0, Math.sin(clock.elapsedTime * 0.85) * 0.018);
+  });
+
   return (
-    <Billboard position={position} follow>
-      <group>
-        <mesh position={[0, 0, -0.04]}>
-          <planeGeometry args={[width + 0.18, height + 0.14]} />
-          <meshPhysicalMaterial color="#f4ece3" transparent opacity={0.18} roughness={0.18} metalness={0.04} />
-        </mesh>
+    <group ref={groupRef} position={position}>
+      <Billboard follow>
         <mesh>
           <planeGeometry args={[width, height]} />
           <meshBasicMaterial map={texture} transparent toneMapped={false} />
         </mesh>
-      </group>
-    </Billboard>
+      </Billboard>
+    </group>
   );
 }

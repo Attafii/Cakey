@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { fetchCakeConfig } from '@/lib/supabase/repository';
+import { fetchCakeConfig } from '../../../../lib/supabase/repository';
 
 type CakeRouteProps = {
   params: {

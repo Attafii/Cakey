@@ -9,7 +9,23 @@ type ConfettiBurstProps = {
   active: boolean;
 };
 
-const PARTICLE_COUNT = 180;
+type BurstState = {
+  positions: Float32Array;
+  velocities: Float32Array;
+  colors: Float32Array;
+  random: () => number;
+};
+
+const BURST_COUNT = 5;
+const PARTICLES_PER_BURST = 48;
+const PARTICLE_COUNT = BURST_COUNT * PARTICLES_PER_BURST;
+const FIREWORK_PALETTE = [
+  new THREE.Color('#fff0b5'),
+  new THREE.Color('#ffd16a'),
+  new THREE.Color('#ff8ac4'),
+  new THREE.Color('#80e8ff'),
+  new THREE.Color('#a98eff')
+];
 
 function mulberry32(seed: number) {
   let value = seed || 1;
@@ -22,39 +38,45 @@ function mulberry32(seed: number) {
   };
 }
 
+function spawnParticle(burst: BurstState, index: number) {
+  const random = burst.random;
+  const offset = index * 3;
+  const shellIndex = index % BURST_COUNT;
+  const shellAngle = (shellIndex / BURST_COUNT) * Math.PI * 2 + (random() - 0.5) * 0.22;
+  const shellRadius = 2.25 + random() * 0.9;
+  const originX = Math.cos(shellAngle) * shellRadius;
+  const originY = 1.55 + random() * 0.9;
+  const originZ = Math.sin(shellAngle) * shellRadius;
+  const spreadAngle = random() * Math.PI * 2;
+  const spreadSpeed = 0.9 + random() * 2.2;
+
+  burst.positions[offset] = originX + (random() - 0.5) * 0.08;
+  burst.positions[offset + 1] = originY + (random() - 0.5) * 0.08;
+  burst.positions[offset + 2] = originZ + (random() - 0.5) * 0.08;
+
+  burst.velocities[offset] = Math.cos(spreadAngle) * spreadSpeed;
+  burst.velocities[offset + 1] = 1.35 + random() * 2.05;
+  burst.velocities[offset + 2] = Math.sin(spreadAngle) * spreadSpeed;
+
+  const color = FIREWORK_PALETTE[Math.floor(random() * FIREWORK_PALETTE.length)].clone().lerp(new THREE.Color('#ffffff'), 0.16 + random() * 0.18);
+  burst.colors[offset] = color.r;
+  burst.colors[offset + 1] = color.g;
+  burst.colors[offset + 2] = color.b;
+}
+
 function createBurst(seed: number) {
   const random = mulberry32(seed + 11);
   const positions = new Float32Array(PARTICLE_COUNT * 3);
   const velocities = new Float32Array(PARTICLE_COUNT * 3);
   const colors = new Float32Array(PARTICLE_COUNT * 3);
 
-  const palette = [
-    new THREE.Color('#ffd98a'),
-    new THREE.Color('#ff9ec4'),
-    new THREE.Color('#89e8d3'),
-    new THREE.Color('#c7c2ff')
-  ];
+  const burst = { positions, velocities, colors, random };
 
   for (let index = 0; index < PARTICLE_COUNT; index += 1) {
-    const offset = index * 3;
-    const spread = 0.18 + random() * 0.3;
-    const angle = random() * Math.PI * 2;
-
-    positions[offset] = (random() - 0.5) * 0.12;
-    positions[offset + 1] = (random() - 0.5) * 0.12;
-    positions[offset + 2] = (random() - 0.5) * 0.12;
-
-    velocities[offset] = Math.cos(angle) * spread * (0.8 + random() * 1.6);
-    velocities[offset + 1] = 1.2 + random() * 1.8;
-    velocities[offset + 2] = Math.sin(angle) * spread * (0.8 + random() * 1.6);
-
-    const color = palette[Math.floor(random() * palette.length)].clone().lerp(new THREE.Color('#ffffff'), random() * 0.18);
-    colors[offset] = color.r;
-    colors[offset + 1] = color.g;
-    colors[offset + 2] = color.b;
+    spawnParticle(burst, index);
   }
 
-  return { positions, velocities, colors, random };
+  return burst;
 }
 
 export function ConfettiBurst({ seed, active }: ConfettiBurstProps) {
@@ -68,29 +90,28 @@ export function ConfettiBurst({ seed, active }: ConfettiBurstProps) {
     }
 
     const positionAttribute = geometry.getAttribute('position') as THREE.BufferAttribute;
+    const colorAttribute = geometry.getAttribute('color') as THREE.BufferAttribute;
     const positions = positionAttribute.array as Float32Array;
 
     for (let index = 0; index < PARTICLE_COUNT; index += 1) {
       const offset = index * 3;
 
-      burst.velocities[offset + 1] -= 2.2 * delta;
-      burst.velocities[offset] *= 0.992;
-      burst.velocities[offset + 1] *= 0.992;
-      burst.velocities[offset + 2] *= 0.992;
+      burst.velocities[offset + 1] -= 1.25 * delta;
+      burst.velocities[offset] *= 0.996;
+      burst.velocities[offset + 1] *= 0.993;
+      burst.velocities[offset + 2] *= 0.996;
 
       positions[offset] += burst.velocities[offset] * delta;
       positions[offset + 1] += burst.velocities[offset + 1] * delta;
       positions[offset + 2] += burst.velocities[offset + 2] * delta;
 
-      if (positions[offset + 1] < -0.4) {
-        positions[offset + 1] = -0.4 + burst.random() * 0.04;
-        burst.velocities[offset + 1] *= -0.25;
-        burst.velocities[offset] *= 0.88;
-        burst.velocities[offset + 2] *= 0.88;
+      if (positions[offset + 1] < -0.75 || positions[offset] * positions[offset] + positions[offset + 2] * positions[offset + 2] > 49) {
+        spawnParticle(burst, index);
       }
     }
 
     positionAttribute.needsUpdate = true;
+    colorAttribute.needsUpdate = true;
   });
 
   if (!active) {
@@ -98,12 +119,12 @@ export function ConfettiBurst({ seed, active }: ConfettiBurstProps) {
   }
 
   return (
-    <points position={[0, 1.18, 0]} frustumCulled={false}>
+    <points position={[0, 1.52, 0]} frustumCulled={false}>
       <bufferGeometry ref={geometryRef}>
         <bufferAttribute attach="attributes-position" args={[burst.positions, 3]} />
         <bufferAttribute attach="attributes-color" args={[burst.colors, 3]} />
       </bufferGeometry>
-      <pointsMaterial size={0.09} sizeAttenuation transparent opacity={0.96} depthWrite={false} vertexColors />
+      <pointsMaterial size={0.11} sizeAttenuation transparent opacity={0.98} depthWrite={false} vertexColors blending={THREE.AdditiveBlending} />
     </points>
   );
 }

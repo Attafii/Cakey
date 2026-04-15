@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { saveCakeConfig } from '@/lib/supabase/repository';
+import { saveCakeConfig } from '../../../lib/supabase/repository';
 
 export async function POST(request: Request) {
   try {

@@ -1,6 +1,6 @@
 import { notFound } from 'next/navigation';
-import { ShareScreen } from '@/components/share-screen';
-import { fetchCakeConfig } from '@/lib/supabase/repository';
+import { ShareScreen } from '../../components/share-screen';
+import { fetchCakeConfig } from '../../lib/supabase/repository';
 
 type SharePageProps = {
   params: {

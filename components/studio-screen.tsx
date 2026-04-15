@@ -3,12 +3,12 @@
 import dynamic from 'next/dynamic';
 import { useState } from 'react';
 import { motion } from 'framer-motion';
-import { CAKE_FROSTING_PALETTE } from '@/lib/cake-config';
-import { ControlPanel } from '@/components/ui/control-panel';
-import { cn } from '@/lib/utils';
-import { useCakeStore } from '@/lib/store/cake-store';
+import { CAKE_BODY_PALETTE, CAKE_FROSTING_PALETTE } from '../lib/cake-config';
+import { ControlPanel } from './ui/control-panel';
+import { cn } from '../lib/utils';
+import { useCakeStore } from '../lib/store/cake-store';
 
-const CakeCanvas = dynamic(() => import('@/components/scene/cake-canvas').then((module) => module.CakeCanvas), {
+const CakeCanvas = dynamic(() => import('./scene/cake-canvas').then((module) => module.CakeCanvas), {
   ssr: false,
   loading: () => (
     <div className="grid h-full min-h-[42rem] place-items-center rounded-[32px] border border-white/12 bg-white/5 text-sm text-white/55 lg:h-[calc(100vh-3rem)] lg:min-h-[46rem]">
@@ -56,14 +56,15 @@ function SliderField({ label, value, min, max, step, suffix, onChange }: SliderF
 type SwatchProps = {
   color: string;
   active: boolean;
+  label: string;
   onSelect: (color: string) => void;
 };
 
-function SwatchButton({ color, active, onSelect }: SwatchProps) {
+function SwatchButton({ color, active, label, onSelect }: SwatchProps) {
   return (
     <button
       type="button"
-      aria-label={`Select frosting color ${color}`}
+      aria-label={`${label} ${color}`}
       aria-pressed={active}
       onClick={() => onSelect(color)}
       className={cn(
@@ -84,6 +85,7 @@ export function StudioScreen() {
   const setLayers = useCakeStore((state) => state.setLayers);
   const setCandles = useCakeStore((state) => state.setCandles);
   const setFrostingColor = useCakeStore((state) => state.setFrostingColor);
+  const setCakeColor = useCakeStore((state) => state.setCakeColor);
   const setMetalness = useCakeStore((state) => state.setMetalness);
   const setRoughness = useCakeStore((state) => state.setRoughness);
   const setCakeName = useCakeStore((state) => state.setCakeName);
@@ -141,7 +143,7 @@ export function StudioScreen() {
                 </div>
                 <div className="flex flex-wrap gap-2">
                   {CAKE_FROSTING_PALETTE.map((color) => (
-                    <SwatchButton key={color} color={color} active={config.frostingColor === color} onSelect={setFrostingColor} />
+                    <SwatchButton key={color} color={color} active={config.frostingColor === color} label="Select frosting color" onSelect={setFrostingColor} />
                   ))}
                   <label className="flex h-10 items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 text-xs text-white/60 transition hover:border-white/30">
                     <span>Pick</span>
@@ -150,6 +152,28 @@ export function StudioScreen() {
                       value={config.frostingColor}
                       onChange={(event) => setFrostingColor(event.target.value)}
                       aria-label="Custom frosting color"
+                      className="h-6 w-6 cursor-pointer rounded-full border-0 bg-transparent p-0"
+                    />
+                  </label>
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-sm text-white/72">Cake body</span>
+                  <span className="font-mono text-xs text-white/45">{config.cakeColor}</span>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {CAKE_BODY_PALETTE.map((color) => (
+                    <SwatchButton key={color} color={color} active={config.cakeColor === color} label="Select cake body color" onSelect={setCakeColor} />
+                  ))}
+                  <label className="flex h-10 items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 text-xs text-white/60 transition hover:border-white/30">
+                    <span>Pick</span>
+                    <input
+                      type="color"
+                      value={config.cakeColor}
+                      onChange={(event) => setCakeColor(event.target.value)}
+                      aria-label="Custom cake body color"
                       className="h-6 w-6 cursor-pointer rounded-full border-0 bg-transparent p-0"
                     />
                   </label>

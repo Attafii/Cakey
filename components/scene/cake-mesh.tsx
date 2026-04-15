@@ -3,15 +3,13 @@
 import { memo, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import type { CakeConfig } from '@/lib/types';
-import { CakeTopper } from '@/components/scene/cake-topper';
+import type { CakeConfig } from '../../lib/types';
+import { CakeTopper } from './cake-topper';
 
 const TIER_HEIGHT = 0.62;
 const TIER_GAP = 0.08;
 const BODY_HEIGHT = 0.54;
 const FROSTING_HEIGHT = 0.16;
-const BODY_COLORS = ['#ee8fc8', '#e97fbe', '#f29ccf'];
-
 type Drip = {
   key: string;
   position: [number, number, number];
@@ -32,14 +30,14 @@ function mulberry32(seed: number) {
 
 function createDrips(radius: number, tierY: number, seed: number): Drip[] {
   const random = mulberry32(seed + 17);
-  const dripCount = Math.max(10, Math.round(radius * 5));
+  const dripCount = Math.max(5, Math.round(radius * 2.1));
 
   return Array.from({ length: dripCount }, (_, index) => {
     const angle = (index / dripCount) * Math.PI * 2 + (random() - 0.5) * 0.1;
-    const dripRadius = 0.055 + random() * 0.03;
-    const dripHeight = 0.17 + random() * 0.18;
-    const edgeRadius = radius + 0.015;
-    const y = tierY + BODY_HEIGHT / 2 + FROSTING_HEIGHT / 2 - dripHeight * 0.46;
+    const dripRadius = 0.018 + random() * 0.012;
+    const dripHeight = 0.06 + random() * 0.08;
+    const edgeRadius = radius - dripRadius * 0.95 + (random() - 0.5) * 0.008;
+    const y = tierY + BODY_HEIGHT / 2 + FROSTING_HEIGHT * 0.03 - dripHeight * 0.48;
 
     return {
       key: `${seed}-${index}`,
@@ -56,6 +54,15 @@ type CakeMeshProps = {
 };
 
 export const CakeMesh = memo(function CakeMesh({ config, candlesOut }: CakeMeshProps) {
+  const bodyColors = useMemo(() => {
+    const baseColor = new THREE.Color(config.cakeColor);
+    return [
+      baseColor.clone().multiplyScalar(0.86),
+      baseColor.clone().multiplyScalar(0.96),
+      baseColor.clone().lerp(new THREE.Color('#ffffff'), 0.08)
+    ];
+  }, [config.cakeColor]);
+
   const tiers = useMemo(() => {
     const count = Math.max(1, config.layers);
     const heightSpan = (count - 1) * (TIER_HEIGHT + TIER_GAP);
@@ -89,8 +96,8 @@ export const CakeMesh = memo(function CakeMesh({ config, candlesOut }: CakeMeshP
     return tiers.flatMap((tier, index) => createDrips(tier.radius, tier.y, index));
   }, [tiers]);
 
-  const topperWidth = Math.max(3.2, Math.min(4.8, Math.max(config.cakeName.length * 0.17, config.cakeText.length * 0.11)));
-  const topperY = (topTier?.y ?? 0) + BODY_HEIGHT / 2 + FROSTING_HEIGHT + 1.12;
+  const topperWidth = Math.max(2.7, Math.min(3.8, Math.max(config.cakeName.length * 0.13, config.cakeText.length * 0.09)));
+  const topperY = (topTier?.y ?? 0) + BODY_HEIGHT / 2 + FROSTING_HEIGHT + 0.92;
 
   return (
     <group>
@@ -99,7 +106,7 @@ export const CakeMesh = memo(function CakeMesh({ config, candlesOut }: CakeMeshP
           <mesh castShadow receiveShadow>
             <cylinderGeometry args={[tier.radius, tier.radius - 0.06, BODY_HEIGHT, 72]} />
             <meshPhysicalMaterial
-              color={BODY_COLORS[index % BODY_COLORS.length]}
+              color={bodyColors[index % bodyColors.length]}
               roughness={0.9}
               metalness={0.02}
               clearcoat={0.04}
@@ -119,7 +126,7 @@ export const CakeMesh = memo(function CakeMesh({ config, candlesOut }: CakeMeshP
             .filter((drip) => drip.key.startsWith(`${index}-`))
             .map((drip) => (
               <mesh key={drip.key} position={drip.position} castShadow receiveShadow>
-                <cylinderGeometry args={[drip.radius * 1.04, drip.radius * 0.9, drip.height, 10]} />
+                <cylinderGeometry args={[drip.radius * 1.08, drip.radius * 0.82, drip.height, 10]} />
                 <meshPhysicalMaterial
                   color={config.frostingColor}
                   roughness={Math.min(0.88, config.roughness + 0.08)}
@@ -131,21 +138,21 @@ export const CakeMesh = memo(function CakeMesh({ config, candlesOut }: CakeMeshP
             ))}
         </group>
       ))}
-      <group position={[0, (tiers[0]?.y ?? 0) - BODY_HEIGHT / 2 - 0.18, 0]}>
-        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.05, 0]} receiveShadow>
-          <cylinderGeometry args={[3.16, 3.28, 0.16, 80]} />
-          <meshPhysicalMaterial color="#f2ede7" roughness={0.94} metalness={0.02} clearcoat={0.04} />
+      <group position={[0, (tiers[0]?.y ?? 0) - BODY_HEIGHT / 2 - 0.42, 0]}>
+        <mesh position={[0, -0.03, 0]} receiveShadow>
+          <cylinderGeometry args={[2.72, 2.86, 0.08, 80]} />
+          <meshPhysicalMaterial color="#efe8e0" roughness={0.98} metalness={0.01} clearcoat={0.02} />
         </mesh>
-        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, 0]} receiveShadow>
-          <cylinderGeometry args={[2.92, 3.02, 0.08, 80]} />
-          <meshPhysicalMaterial color="#dfd7cf" roughness={0.9} metalness={0.04} clearcoat={0.05} />
+        <mesh position={[0, 0.015, 0]} receiveShadow>
+          <cylinderGeometry args={[2.5, 2.58, 0.035, 80]} />
+          <meshPhysicalMaterial color="#ddd3ca" roughness={0.92} metalness={0.02} clearcoat={0.03} />
         </mesh>
       </group>
       {config.cakeName.trim() || config.cakeText.trim() ? (
         <CakeTopper cakeName={config.cakeName} cakeText={config.cakeText} position={[0, topperY, 0]} width={topperWidth} />
       ) : null}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, (topTier?.y ?? 0) + BODY_HEIGHT / 2 + 0.02, 0]}>
-        <circleGeometry args={[Math.max(1.6, (topTier?.radius ?? 2.2) * 0.86), 64]} />
+        <circleGeometry args={[Math.max(1.6, (topTier?.radius ?? 2.2) * 0.9), 64]} />
         <meshStandardMaterial color="#f3ece6" roughness={0.88} metalness={0.02} />
       </mesh>
       {candles.map((candle) => (

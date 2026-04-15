@@ -1,8 +1,8 @@
 'use client';
 
 import { create } from 'zustand';
-import { DEFAULT_CAKE_CONFIG, normalizeCakeConfig } from '@/lib/cake-config';
-import type { CakeConfig } from '@/lib/types';
+import { DEFAULT_CAKE_CONFIG, normalizeCakeConfig } from '../cake-config';
+import type { CakeConfig } from '../types';
 
 type CakeStore = {
   config: CakeConfig;
@@ -18,6 +18,7 @@ type CakeStore = {
   setLayers: (layers: number) => void;
   setCandles: (candles: number) => void;
   setFrostingColor: (color: string) => void;
+  setCakeColor: (color: string) => void;
   setMetalness: (metalness: number) => void;
   setRoughness: (roughness: number) => void;
   setCakeName: (cakeName: string) => void;
@@ -57,6 +58,9 @@ export const useCakeStore = create<CakeStore>((set, get) => ({
   },
   setFrostingColor: (frostingColor) => {
     set((state) => ({ config: mergeConfig(state.config, { frostingColor }) }));
+  },
+  setCakeColor: (cakeColor) => {
+    set((state) => ({ config: mergeConfig(state.config, { cakeColor }) }));
   },
   setMetalness: (metalness) => {
     set((state) => ({ config: mergeConfig(state.config, { metalness }) }));
