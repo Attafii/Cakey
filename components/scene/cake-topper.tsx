@@ -63,9 +63,9 @@ function drawCircle(context: CanvasRenderingContext2D, x: number, y: number, rad
   context.closePath();
 }
 
-function drawImageCover(context: CanvasRenderingContext2D, image: CanvasImageSource, x: number, y: number, width: number, height: number) {
-  const sourceWidth = 'naturalWidth' in image ? image.naturalWidth : 'width' in image ? image.width : width;
-  const sourceHeight = 'naturalHeight' in image ? image.naturalHeight : 'height' in image ? image.height : height;
+function drawImageCover(context: CanvasRenderingContext2D, image: HTMLImageElement, x: number, y: number, width: number, height: number) {
+  const sourceWidth = image.naturalWidth || image.width || width;
+  const sourceHeight = image.naturalHeight || image.height || height;
   const sourceRatio = sourceWidth / sourceHeight;
   const targetRatio = width / height;
 
