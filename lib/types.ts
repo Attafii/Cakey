@@ -8,6 +8,29 @@ export type CakeConfig = {
   cakeName: string;
   cakeText: string;
   message: string;
+  themeId: string | null;
+  occasion: string;
+  age: string;
+  topperMode: 'text' | 'avatar' | 'photo';
+  topperAvatar: 'spark' | 'heart' | 'star' | 'moon' | 'flower' | 'balloon' | 'sun' | 'cloud';
+  topperImage: string | null;
+};
+
+export type CakePreset = {
+  id: string;
+  title: string;
+  description: string;
+  category: 'core' | 'seasonal';
+  accent: string;
+  config: Partial<CakeConfig>;
+};
+
+export type SavedCakeDraft = {
+  id: string;
+  name: string;
+  savedAt: string;
+  config: CakeConfig;
+  sourcePresetId: string | null;
 };
 
 export type CakeRecord = {

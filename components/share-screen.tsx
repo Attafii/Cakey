@@ -6,7 +6,7 @@ import { useEffect } from 'react';
 import type { CakeRecord } from '../lib/types';
 import { ControlPanel } from './ui/control-panel';
 import { WishCard } from './ui/wish-card';
-import { useBlowDetection } from '../lib/audio';
+import { useBlowDetection, useCelebrationAudio } from '../lib/audio';
 import { useCakeStore } from '../lib/store/cake-store';
 
 const CakeCanvas = dynamic(() => import('./scene/cake-canvas').then((module) => module.CakeCanvas), {
@@ -29,9 +29,14 @@ export function ShareScreen({ initialRecord }: ShareScreenProps) {
   const triggerConfetti = useCakeStore((state) => state.triggerConfetti);
   const setListening = useCakeStore((state) => state.setListening);
   const setMicLevel = useCakeStore((state) => state.setMicLevel);
+  const soundEnabled = useCakeStore((state) => state.soundEnabled);
+  const musicEnabled = useCakeStore((state) => state.musicEnabled);
+  const setSoundEnabled = useCakeStore((state) => state.setSoundEnabled);
+  const setMusicEnabled = useCakeStore((state) => state.setMusicEnabled);
   const config = useCakeStore((state) => state.config);
   const revealed = useCakeStore((state) => state.revealed);
   const shareId = useCakeStore((state) => state.shareId);
+  const { playBlowCue, playRevealCue, playToggleCue, startMusic, stopMusic } = useCelebrationAudio();
 
   useEffect(() => {
     hydrateConfig(initialRecord.config);
@@ -39,7 +44,21 @@ export function ShareScreen({ initialRecord }: ShareScreenProps) {
     setRevealed(false);
   }, [hydrateConfig, initialRecord.config, initialRecord.id, setRevealed, setShareIdentity]);
 
+  useEffect(() => {
+    if (!musicEnabled) {
+      stopMusic();
+      return;
+    }
+
+    void startMusic().catch(() => undefined);
+  }, [musicEnabled, startMusic, stopMusic]);
+
   const { start, stop, level, listening, error } = useBlowDetection(() => {
+    if (soundEnabled) {
+      void playBlowCue().catch(() => undefined);
+      void playRevealCue().catch(() => undefined);
+    }
+
     setRevealed(true);
     triggerConfetti();
     stop();
@@ -94,15 +113,83 @@ export function ShareScreen({ initialRecord }: ShareScreenProps) {
               {error ? <p className="text-sm leading-6 text-amber-200/90">{error}</p> : null}
             </div>
           </ControlPanel>
+
+          <ControlPanel title="Sound mood" subtitle="Keep the celebration subtle, then let the reveal bloom when the candles go out.">
+            <div className="space-y-3">
+              <ToggleRow
+                label="Sound cues"
+                description="Tiny chimes for theme changes, saves, and the candle blow."
+                enabled={soundEnabled}
+                onChange={async (enabled) => {
+                  setSoundEnabled(enabled);
+                  if (enabled) {
+                    await playToggleCue().catch(() => undefined);
+                  }
+                }}
+              />
+              <ToggleRow
+                label="Music"
+                description="A soft looping soundtrack that stays out of the way."
+                enabled={musicEnabled}
+                onChange={async (enabled) => {
+                  setMusicEnabled(enabled);
+                  if (enabled) {
+                    await playToggleCue().catch(() => undefined);
+                    await startMusic().catch(() => undefined);
+                  } else {
+                    stopMusic();
+                  }
+                }}
+              />
+            </div>
+          </ControlPanel>
         </div>
 
         <div className="order-1 relative min-h-[42rem] overflow-hidden rounded-[32px] border border-white/12 bg-white/5 shadow-glass lg:sticky lg:top-6 lg:h-[calc(100vh-3rem)] lg:min-h-[46rem] lg:order-2 lg:self-start">
           <CakeCanvas />
           <AnimatePresence>
-            {revealed ? <WishCard key={shareId ?? initialRecord.id} message={config.message} shareId={shareId ?? initialRecord.id} /> : null}
+            {revealed ? <WishCard key={shareId ?? initialRecord.id} config={config} shareId={shareId ?? initialRecord.id} /> : null}
           </AnimatePresence>
         </div>
       </div>
     </main>
+  );
+}
+
+type ToggleRowProps = {
+  label: string;
+  description: string;
+  enabled: boolean;
+  onChange: (enabled: boolean) => void | Promise<void>;
+};
+
+function ToggleRow({ label, description, enabled, onChange }: ToggleRowProps) {
+  return (
+    <button
+      type="button"
+      onClick={() => onChange(!enabled)}
+      className="flex w-full items-center justify-between gap-4 rounded-[24px] border border-white/10 bg-white/6 px-4 py-4 text-left transition hover:border-white/20 hover:bg-white/8"
+    >
+      <span className="grid gap-1">
+        <span className="text-sm font-medium text-white">{label}</span>
+        <span className="text-sm leading-6 text-white/55">{description}</span>
+      </span>
+      <span
+        className={
+          enabled
+            ? 'relative inline-flex h-8 w-14 flex-none items-center rounded-full bg-white/90 transition'
+            : 'relative inline-flex h-8 w-14 flex-none items-center rounded-full bg-white/14 transition'
+        }
+        aria-hidden="true"
+      >
+        <span
+          className={
+            enabled
+              ? 'ml-[1.45rem] h-6 w-6 rounded-full bg-slate-950 shadow-sm transition'
+              : 'ml-1 h-6 w-6 rounded-full bg-white shadow-sm transition'
+          }
+        />
+      </span>
+    </button>
   );
 }

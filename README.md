@@ -38,10 +38,14 @@ npm run dev
 
 ## Environment Variables
 
-- `NEXT_PUBLIC_SUPABASE_URL`
+- `SUPABASE_URL`
+- `NEXT_PUBLIC_SUPABASE_URL`  
+	`SUPABASE_URL` is preferred for server-side code; `NEXT_PUBLIC_SUPABASE_URL` remains supported for compatibility.
 - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
 - `SUPABASE_SERVICE_ROLE_KEY`
 - `NEXT_PUBLIC_SITE_URL`
+
+Add the same values in Vercel project settings under Environment Variables before deploying the share-link API.
 
 ## What’s Implemented
 
