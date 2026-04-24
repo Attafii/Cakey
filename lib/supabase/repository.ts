@@ -5,10 +5,13 @@ import { ensureCakeDeliveryScheduler } from './scheduler';
 import type { CakeConfig, CakePublishOptions, CakeRecord } from '../types';
 
 const TABLE_NAME = 'cake_configs';
-const CAKE_RECORD_SELECT = 'id, slug, config, created_at, scheduled_for, released_at';
-const CAKE_RECORD_SELECT_WITHOUT_SLUG = 'id, config, created_at, scheduled_for, released_at';
 const MISSING_COLUMN_ERROR_CODE = '42703';
 const MISSING_COLUMN_PATTERN = /column\s+([^.]+)\.([a-z0-9_]+)\s+does not exist/i;
+
+type CakeRecordShape = {
+  includeSlug: boolean;
+  includeReleasedAt: boolean;
+};
 
 type CakeRecordRow = {
   id: string;
@@ -56,6 +59,19 @@ function isMissingColumnError(error: unknown, columnName?: string) {
   return match[2].toLowerCase() === columnName.toLowerCase();
 }
 
+function buildCakeRecordSelect(shape: CakeRecordShape) {
+  return [
+    'id',
+    shape.includeSlug ? 'slug' : null,
+    'config',
+    'created_at',
+    'scheduled_for',
+    shape.includeReleasedAt ? 'released_at' : null
+  ]
+    .filter((column): column is string => typeof column === 'string')
+    .join(', ');
+}
+
 async function resolveUniqueSlug(baseValue: string) {
   const supabase = getSupabaseAdmin();
   const seed = slugifyText(baseValue, 'cakey');
@@ -98,31 +114,23 @@ function toCakeRecord(row: CakeRecordRow, fallbackSlug: string): CakeRecord {
   };
 }
 
-async function fetchCakeConfigByColumn(column: 'id' | 'slug', value: string): Promise<CakeRecord | null> {
+async function fetchCakeConfigByColumn(column: 'id' | 'slug', value: string, shape: CakeRecordShape = { includeSlug: true, includeReleasedAt: true }): Promise<CakeRecord | null> {
   const supabase = getSupabaseAdmin();
+  const selectColumns = buildCakeRecordSelect(shape);
 
-  const fetchWithColumns = async (selectColumns: string) =>
-    supabase
-      .from(TABLE_NAME)
-      .select(selectColumns)
-      .eq(column, value)
-      .maybeSingle();
-
-  const { data, error } = await fetchWithColumns(CAKE_RECORD_SELECT);
+  const { data, error } = await supabase.from(TABLE_NAME).select(selectColumns).eq(column, value).maybeSingle();
 
   if (error) {
-    if (isMissingColumnError(error, 'slug')) {
+    if (shape.includeSlug && isMissingColumnError(error, 'slug')) {
       if (column === 'slug') {
         return null;
       }
 
-      const fallback = await fetchWithColumns(CAKE_RECORD_SELECT_WITHOUT_SLUG);
+      return fetchCakeConfigByColumn(column, value, { ...shape, includeSlug: false });
+    }
 
-      if (fallback.error) {
-        throw new Error(fallback.error.message);
-      }
-
-      return fallback.data ? toCakeRecord(fallback.data as unknown as CakeRecordRow, value) : null;
+    if (shape.includeReleasedAt && isMissingColumnError(error, 'released_at')) {
+      return fetchCakeConfigByColumn(column, value, { ...shape, includeReleasedAt: false });
     }
 
     throw new Error(error.message);
@@ -136,40 +144,55 @@ export async function saveCakeConfig(input: Partial<CakeConfig>, options: CakePu
   const config = normalizeCakeConfig(input);
   const requestedSlug = options.shareSlug?.trim() || buildSlugSeed(config.cakeName, config.occasion);
   const id = crypto.randomUUID();
-  const slug = await resolveUniqueSlug(requestedSlug);
   const scheduledDate = typeof options.scheduledRevealAt === 'string' && options.scheduledRevealAt.trim() ? new Date(options.scheduledRevealAt) : null;
   const hasFutureSchedule = scheduledDate instanceof Date && !Number.isNaN(scheduledDate.getTime()) && scheduledDate.getTime() > Date.now();
   const createdAt = new Date().toISOString();
-  const insertPayload = {
-    id,
-    config,
-    scheduled_for: hasFutureSchedule ? scheduledDate.toISOString() : null,
-    released_at: hasFutureSchedule ? null : createdAt
-  };
-  const insertColumns = slug ? CAKE_RECORD_SELECT : CAKE_RECORD_SELECT_WITHOUT_SLUG;
+  const releasedAt = hasFutureSchedule ? null : createdAt;
 
-  const insertRecord = async (payload: Record<string, unknown>, selectColumns: string) =>
-    supabase.from(TABLE_NAME).insert(payload).select(selectColumns).single();
+  async function attemptSave(shape: CakeRecordShape): Promise<CakeRecord> {
+    const slug = shape.includeSlug ? await resolveUniqueSlug(requestedSlug) : null;
+    const canPersistSlug = shape.includeSlug && slug !== null;
+    const nextShape: CakeRecordShape = {
+      includeSlug: canPersistSlug,
+      includeReleasedAt: shape.includeReleasedAt
+    };
 
-  let { data, error } = await insertRecord(
-    slug
-      ? {
-          ...insertPayload,
-          slug
-        }
-      : insertPayload,
-    insertColumns
-  );
+    const payload: Record<string, unknown> = {
+      id,
+      config,
+      scheduled_for: hasFutureSchedule ? scheduledDate?.toISOString() ?? null : null
+    };
 
-  if (error && slug && isMissingColumnError(error, 'slug')) {
-    ({ data, error } = await insertRecord(insertPayload, CAKE_RECORD_SELECT_WITHOUT_SLUG));
+    if (canPersistSlug && slug) {
+      payload.slug = slug;
+    }
+
+    if (shape.includeReleasedAt) {
+      payload.released_at = releasedAt;
+    }
+
+    const { data, error } = await supabase.from(TABLE_NAME).insert(payload).select(buildCakeRecordSelect(nextShape)).single();
+
+    if (error) {
+      if (canPersistSlug && isMissingColumnError(error, 'slug')) {
+        return attemptSave({ includeSlug: false, includeReleasedAt: shape.includeReleasedAt });
+      }
+
+      if (shape.includeReleasedAt && isMissingColumnError(error, 'released_at')) {
+        return attemptSave({ includeSlug: canPersistSlug, includeReleasedAt: false });
+      }
+
+      throw new Error(error.message);
+    }
+
+    if (!data) {
+      throw new Error('Unable to save cake config.');
+    }
+
+    return toCakeRecord(data as unknown as CakeRecordRow, slug ?? id);
   }
 
-  if (error || !data) {
-    throw new Error(error?.message ?? 'Unable to save cake config.');
-  }
-
-  return toCakeRecord(data as unknown as CakeRecordRow, slug ?? id);
+  return attemptSave({ includeSlug: true, includeReleasedAt: true });
 }
 
 export async function fetchCakeConfig(id: string): Promise<CakeRecord | null> {
