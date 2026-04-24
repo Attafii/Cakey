@@ -2,7 +2,7 @@ import { ImageResponse } from 'next/og';
 
 export const runtime = 'edge';
 
-export const alt = 'Cakey - Interactive 3D gift experience';
+export const alt = 'Cakey birthday cake maker';
 
 export const size = {
   width: 1200,
@@ -343,7 +343,7 @@ export default function Image() {
                 textWrap: 'balance'
               }}
             >
-              Interactive 3D gift experience
+              Create a cake online
             </div>
             <div
               style={{
@@ -354,7 +354,7 @@ export default function Image() {
                 color: 'rgba(255,255,255,0.78)'
               }}
             >
-              Design a custom cake, write a wish, and share a reveal link that feels like a tiny celebration.
+              Design a custom birthday cake, write a wish, and share a reveal link that feels like a tiny celebration.
             </div>
             <div
               style={{

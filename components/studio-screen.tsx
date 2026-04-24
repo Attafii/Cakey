@@ -4,8 +4,6 @@ import dynamic from 'next/dynamic';
 import { useEffect, useState } from 'react';
 import type { ChangeEvent } from 'react';
 import { motion } from 'framer-motion';
-import DatePicker from 'react-datepicker';
-import { isSameDay } from 'date-fns';
 import { CAKE_AVATARS, CAKE_BODY_PALETTE, CAKE_FROSTING_PALETTE, CAKE_PRESETS } from '../lib/cake-config';
 import { useCelebrationAudio } from '../lib/audio';
 import { ControlPanel } from './ui/control-panel';
@@ -110,6 +108,16 @@ function formatScheduledRevealAt(value: string | null) {
     hour: 'numeric',
     minute: '2-digit'
   }).format(new Date(value));
+}
+
+function formatDateTimeLocalValue(value: Date) {
+  const year = value.getFullYear().toString().padStart(4, '0');
+  const month = (value.getMonth() + 1).toString().padStart(2, '0');
+  const day = value.getDate().toString().padStart(2, '0');
+  const hours = value.getHours().toString().padStart(2, '0');
+  const minutes = value.getMinutes().toString().padStart(2, '0');
+
+  return `${year}-${month}-${day}T${hours}:${minutes}`;
 }
 
 async function resizeTopperPhoto(file: File) {
@@ -336,6 +344,8 @@ export function StudioScreen() {
   const [publishedLink, setPublishedLink] = useState<string | null>(null);
   const [copyState, setCopyState] = useState<'idle' | 'copied' | 'error'>('idle');
   const [actionNote, setActionNote] = useState<string | null>(null);
+  const scheduledRevealValue = scheduledRevealAt ? formatDateTimeLocalValue(new Date(scheduledRevealAt)) : '';
+  const minimumScheduledRevealValue = formatDateTimeLocalValue(new Date());
 
   useEffect(() => {
     if (!musicEnabled) {
@@ -358,7 +368,6 @@ export function StudioScreen() {
   const selectedAvatar = CAKE_AVATARS.find((avatar) => avatar.id === config.topperAvatar) ?? CAKE_AVATARS[0];
   const signatureGlyph = buildSignatureGlyph(config.cakeName, config.occasion);
   const previewSlug = buildShareSlugPreview(config.cakeName, config.occasion, shareSlug);
-  const selectedScheduledDate = scheduledRevealAt ? new Date(scheduledRevealAt) : null;
   const playCue = async (cue: () => Promise<void>) => {
     if (!soundEnabled) {
       return;
@@ -369,6 +378,13 @@ export function StudioScreen() {
 
   const handlePublish = async () => {
     const result = await publish();
+
+    // publish() now keeps failures in the Zustand error state and returns null
+    // for handled errors, so we avoid crashing the page during link generation.
+    if (!result) {
+      return;
+    }
+
     const absoluteLink = `${window.location.origin}${result.shareUrl}`;
     setPublishedLink(absoluteLink);
     setCopyState('idle');
@@ -504,10 +520,10 @@ export function StudioScreen() {
           >
             <div className="flex items-start justify-between gap-6">
               <div>
-                <p className="text-xs uppercase tracking-[0.34em] text-white/45">Attafii.dev cake studio</p>
-                <h1 className="mt-3 font-display text-5xl tracking-tight text-white sm:text-6xl">Cakey</h1>
+                <p className="text-xs uppercase tracking-[0.34em] text-white/45">Birthday cake maker</p>
+                <h1 className="mt-3 font-display text-5xl tracking-tight text-white sm:text-6xl">Create a cake online with Cakey</h1>
                 <p className="mt-4 max-w-md text-sm leading-6 text-white/68">
-                  A polished cake studio for quick-start themes, local drafts, custom toppers, and reveal-ready wishes.
+                  Design a birthday cake online with polished 3D themes, custom toppers, and reveal-ready wishes that are easy to share.
                 </p>
               </div>
               <div className="hidden rounded-[28px] border border-white/12 bg-white/6 px-4 py-3 text-right sm:block">
@@ -517,6 +533,57 @@ export function StudioScreen() {
               </div>
             </div>
           </motion.div>
+
+          <section className="rounded-[36px] border border-white/12 bg-white/8 p-6 shadow-glass backdrop-blur-xl">
+            <div className="grid gap-6 xl:grid-cols-[1.08fr_0.92fr]">
+              <div>
+                <p className="text-xs uppercase tracking-[0.34em] text-white/45">SEO guide</p>
+                <h2 className="mt-3 font-display text-3xl leading-tight text-white sm:text-4xl">Create a cake online for birthdays, anniversaries, and reveal moments.</h2>
+                <p className="mt-4 text-sm leading-7 text-white/68">
+                  Cakey is a birthday cake maker for people searching for creating a cake online or making a birthday cake fast. Start from a preset, tailor the colors and topper, and publish a shareable link that feels polished on desktop and mobile.
+                </p>
+                <div className="mt-5 flex flex-wrap gap-2">
+                  <span className="rounded-full border border-white/12 bg-white/6 px-3 py-1 text-xs uppercase tracking-[0.24em] text-white/60">Birthday cake maker</span>
+                  <span className="rounded-full border border-white/12 bg-white/6 px-3 py-1 text-xs uppercase tracking-[0.24em] text-white/60">Create a cake online</span>
+                  <span className="rounded-full border border-white/12 bg-white/6 px-3 py-1 text-xs uppercase tracking-[0.24em] text-white/60">Making a birthday cake</span>
+                  <span className="rounded-full border border-white/12 bg-white/6 px-3 py-1 text-xs uppercase tracking-[0.24em] text-white/60">Custom reveal links</span>
+                </div>
+              </div>
+
+              <div className="grid gap-3">
+                <article className="rounded-[24px] border border-white/10 bg-white/6 p-4">
+                  <h3 className="font-display text-xl text-white">Create a cake online</h3>
+                  <p className="mt-2 text-sm leading-6 text-white/62">Start with a birthday preset, edit the frosting, and add candles without fighting a complex editor.</p>
+                </article>
+                <article className="rounded-[24px] border border-white/10 bg-white/6 p-4">
+                  <h3 className="font-display text-xl text-white">Birthday cake maker</h3>
+                  <p className="mt-2 text-sm leading-6 text-white/62">Personalize the topper, dedicate the plaque, and keep the design elegant enough for a shared celebration page.</p>
+                </article>
+                <article className="rounded-[24px] border border-white/10 bg-white/6 p-4">
+                  <h3 className="font-display text-xl text-white">Search-friendly reveal links</h3>
+                  <p className="mt-2 text-sm leading-6 text-white/62">Publish a clean URL, schedule the reveal, and give search engines a clear, canonical version of each cake.</p>
+                </article>
+              </div>
+            </div>
+
+            <div className="mt-6 grid gap-3 md:grid-cols-3">
+              <article className="rounded-[24px] border border-white/10 bg-white/6 p-4">
+                <p className="text-[0.62rem] uppercase tracking-[0.32em] text-white/45">FAQ</p>
+                <h3 className="mt-2 font-display text-lg text-white">Can I create a birthday cake online?</h3>
+                <p className="mt-2 text-sm leading-6 text-white/62">Yes. Choose a preset, customize the cake, and publish a shareable celebration page.</p>
+              </article>
+              <article className="rounded-[24px] border border-white/10 bg-white/6 p-4">
+                <p className="text-[0.62rem] uppercase tracking-[0.32em] text-white/45">FAQ</p>
+                <h3 className="mt-2 font-display text-lg text-white">Is Cakey good for making a birthday cake fast?</h3>
+                <p className="mt-2 text-sm leading-6 text-white/62">Yes. Birthday presets and quick customization keep the process focused and simple.</p>
+              </article>
+              <article className="rounded-[24px] border border-white/10 bg-white/6 p-4">
+                <p className="text-[0.62rem] uppercase tracking-[0.32em] text-white/45">FAQ</p>
+                <h3 className="mt-2 font-display text-lg text-white">Can I share a custom cake link?</h3>
+                <p className="mt-2 text-sm leading-6 text-white/62">Yes. Cakey generates a clean slug and can schedule the wish for a future reveal.</p>
+              </article>
+            </div>
+          </section>
 
           <ControlPanel title="Preset themes" subtitle="Start from a polished mood and refine from there.">
             <div className="grid gap-3 sm:grid-cols-2">
@@ -745,18 +812,14 @@ export function StudioScreen() {
                   <span className="font-mono text-xs text-white/45">{formatScheduledRevealAt(scheduledRevealAt)}</span>
                 </div>
                 <div className="rounded-[28px] border border-white/12 bg-white/6 p-4">
-                  <DatePicker
-                    selected={selectedScheduledDate}
-                    onChange={(date: Date | null) => setScheduledRevealAt(date ? date.toISOString() : null)}
-                    showTimeSelect
-                    timeIntervals={15}
-                    dateFormat="MMM d, yyyy h:mm aa"
-                    minDate={new Date()}
-                    filterTime={(time) => !selectedScheduledDate || !isSameDay(selectedScheduledDate, new Date()) || time.getTime() >= Date.now()}
-                    placeholderText="Pick a reveal date and time"
+                  <input
+                    type="datetime-local"
+                    value={scheduledRevealValue}
+                    onChange={(event) => setScheduledRevealAt(event.target.value ? new Date(event.target.value).toISOString() : null)}
+                    min={minimumScheduledRevealValue}
+                    step={900}
                     className="w-full rounded-[24px] border border-white/12 bg-white/6 px-4 py-3 text-sm leading-6 text-white placeholder:text-white/30 outline-none transition focus:border-white/30 focus:ring-2 focus:ring-white/15"
-                    wrapperClassName="w-full"
-                    popperClassName="cakey-datepicker-popper"
+                    aria-label="Scheduled reveal date and time"
                   />
                   <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
                     <p className="text-sm leading-6 text-white/58">The wish stays locked until the chosen moment, then the candle reveal can begin.</p>

@@ -1,7 +1,6 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { Fraunces, Space_Grotesk } from 'next/font/google';
-import 'react-datepicker/dist/react-datepicker.css';
 import './globals.css';
 
 const display = Fraunces({
@@ -16,26 +15,43 @@ const sans = Space_Grotesk({
   weight: ['400', '500', '700']
 });
 
-const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000';
+const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000').replace(/\/$/, '');
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
+  applicationName: 'Cakey',
   title: {
-    default: 'Cakey | Interactive 3D Gift Experience',
+    default: 'Cakey | Create a Cake Online',
     template: '%s | Cakey'
   },
-  description: 'A glassmorphic 3D cake studio for custom themes, reveal-ready wishes, and elegant gift links.',
+  description: 'Create a cake online with Cakey, a 3D birthday cake maker for custom themes, reveal-ready wishes, and shareable celebration links.',
+  keywords: ['create a cake online', 'birthday cake maker', 'making a birthday cake', 'custom birthday cake', 'online cake designer', 'cake studio'],
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+      'max-image-preview': 'large',
+      'max-snippet': -1,
+      'max-video-preview': -1
+    }
+  },
+  icons: {
+    icon: '/icon.svg'
+  },
   openGraph: {
-    title: 'Cakey | Interactive 3D Gift Experience',
-    description: 'A glassmorphic 3D cake studio for custom themes, reveal-ready wishes, and elegant gift links.',
+    title: 'Cakey | Create a Cake Online',
+    description: 'Create a cake online with Cakey, a 3D birthday cake maker for custom themes, reveal-ready wishes, and shareable celebration links.',
     type: 'website',
     url: '/',
-    images: [{ url: '/opengraph-image', width: 1200, height: 630, alt: 'Cakey - Interactive 3D gift experience' }]
+    siteName: 'Cakey',
+    images: [{ url: '/opengraph-image', width: 1200, height: 630, alt: 'Cakey birthday cake maker' }]
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Cakey | Interactive 3D Gift Experience',
-    description: 'A glassmorphic 3D cake studio for custom themes, reveal-ready wishes, and elegant gift links.',
+    title: 'Cakey | Create a Cake Online',
+    description: 'Create a cake online with Cakey, a 3D birthday cake maker for custom themes, reveal-ready wishes, and shareable celebration links.',
     images: ['/opengraph-image']
   }
 };

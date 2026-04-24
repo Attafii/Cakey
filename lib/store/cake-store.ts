@@ -78,7 +78,7 @@ type CakeStore = {
   setMicLevel: (level: number) => void;
   setRevealed: (revealed: boolean) => void;
   triggerConfetti: () => void;
-  publish: () => Promise<{ id: string; shareUrl: string }>;
+  publish: () => Promise<{ id: string; shareUrl: string } | null>;
   resetSession: () => void;
 };
 
@@ -116,6 +116,18 @@ function buildPublishOptions(state: CakeStore): CakePublishOptions {
     shareSlug: state.shareSlug,
     scheduledRevealAt: state.scheduledRevealAt
   };
+}
+
+function formatPublishErrorMessage(caughtError: unknown) {
+  const message = caughtError instanceof Error ? caughtError.message : 'Unable to publish cake.';
+
+  // When Supabase returns a schema-cache mismatch, surface a clearer message
+  // instead of exposing the raw PostgREST error to the user.
+  if (/could not find the 'released_at' column of 'cake_configs' in the schema cache/i.test(message)) {
+    return 'The database schema cache is missing cake_configs.released_at. Apply the latest migration and refresh the Supabase schema cache, then try again.';
+  }
+
+  return message;
 }
 
 export const useCakeStore = create<CakeStore>()(
@@ -313,9 +325,13 @@ export const useCakeStore = create<CakeStore>()(
 
           return { id: payload.id, shareUrl };
         } catch (caughtError) {
-          const message = caughtError instanceof Error ? caughtError.message : 'Unable to publish cake.';
+          const message = formatPublishErrorMessage(caughtError);
+
+          // Keep the error in store state for the UI, but do not rethrow.
+          // The caller can inspect the returned null value and avoid an
+          // unhandled runtime error during link generation.
           set({ publishing: false, error: message });
-          throw new Error(message);
+          return null;
         }
       },
       resetSession: () => {

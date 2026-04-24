@@ -1,6 +1,25 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  reactStrictMode: true
+  reactStrictMode: true,
+  async redirects() {
+    return [
+      {
+        source: '/index',
+        destination: '/',
+        permanent: true
+      },
+      {
+        source: '/home',
+        destination: '/',
+        permanent: true
+      },
+      {
+        source: '/home/',
+        destination: '/',
+        permanent: true
+      }
+    ];
+  }
 };
 
 export default nextConfig;
