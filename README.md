@@ -28,7 +28,7 @@ npm install
 
 2. Copy `.env.example` to `.env.local` and set the Supabase values.
 
-3. Create the Supabase table by running `supabase/migrations/0001_create_cake_configs.sql`.
+3. Create the Supabase table by running `supabase/migrations/0001_create_cake_configs.sql` and `supabase/migrations/0002_add_slug_and_schedule.sql`.
 
 4. Start the app.
 
@@ -62,5 +62,5 @@ Add the same values in Vercel project settings under Environment Variables befor
 
 ## Notes
 
-- The share URL is generated as `/${id}` so it matches the intended `wishbake.attafii.dev/[id]` shape.
+- The share URL is generated as `/${slug}`. If the live database is still on the legacy schema without `cake_configs.slug`, the API falls back to `/${id}` until the migration is applied.
 - The microphone experience requires a user gesture to start, which is why the shared page has an explicit enable button.
