@@ -148,6 +148,17 @@ export function ShareScreen({ initialRecord }: ShareScreenProps) {
         <div className="order-1 relative min-h-[42rem] overflow-hidden rounded-[32px] border border-white/12 bg-white/5 shadow-glass lg:sticky lg:top-6 lg:h-[calc(100vh-3rem)] lg:min-h-[46rem] lg:order-2 lg:self-start">
           <CakeCanvas />
           <AnimatePresence>
+            {revealed ? (
+              <motion.div
+                key="wish-backdrop"
+                aria-hidden="true"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.18 }}
+                className="pointer-events-none absolute inset-0 z-10 bg-slate-950/45 backdrop-blur-sm"
+              />
+            ) : null}
             {revealed ? <WishCard key={shareId ?? initialRecord.id} config={config} shareId={shareId ?? initialRecord.id} /> : null}
           </AnimatePresence>
         </div>
