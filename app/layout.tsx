@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { Fraunces, Space_Grotesk } from 'next/font/google';
+import 'react-datepicker/dist/react-datepicker.css';
 import './globals.css';
 
 const display = Fraunces({

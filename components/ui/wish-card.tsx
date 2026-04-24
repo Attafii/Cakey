@@ -49,7 +49,7 @@ export function WishCard({ config, shareId }: WishCardProps) {
         <p className="mt-3 whitespace-pre-wrap text-base leading-7 text-white/92">{config.message}</p>
       </div>
       <div className="mt-6 flex items-center justify-between gap-4 border-t border-white/10 pt-4 text-xs text-white/70">
-        <span>Share ID</span>
+        <span>Share link</span>
         <span className="font-mono tracking-[0.24em] text-white/88">{shareId}</span>
       </div>
     </motion.article>

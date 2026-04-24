@@ -3,7 +3,7 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { CAKE_PRESETS, DEFAULT_CAKE_CONFIG, normalizeCakeConfig } from '../cake-config';
-import type { CakeConfig, SavedCakeDraft } from '../types';
+import type { CakeConfig, CakePublishOptions, SavedCakeDraft } from '../types';
 
 const STORAGE_NAME = 'cakey-studio-state';
 const MAX_DRAFTS = 6;
@@ -36,6 +36,8 @@ type CakeStore = {
   config: CakeConfig;
   shareId: string | null;
   shareUrl: string | null;
+  shareSlug: string;
+  scheduledRevealAt: string | null;
   publishing: boolean;
   error: string | null;
   revealed: boolean;
@@ -69,6 +71,8 @@ type CakeStore = {
   clearDrafts: () => void;
   setSoundEnabled: (enabled: boolean) => void;
   setMusicEnabled: (enabled: boolean) => void;
+  setShareSlug: (slug: string) => void;
+  setScheduledRevealAt: (scheduledRevealAt: string | null) => void;
   setShareIdentity: (shareId: string | null) => void;
   setListening: (listening: boolean) => void;
   setMicLevel: (level: number) => void;
@@ -107,12 +111,21 @@ function upsertDraft(drafts: SavedCakeDraft[], nextDraft: SavedCakeDraft) {
   return [nextDraft, ...filtered].slice(0, MAX_DRAFTS);
 }
 
+function buildPublishOptions(state: CakeStore): CakePublishOptions {
+  return {
+    shareSlug: state.shareSlug,
+    scheduledRevealAt: state.scheduledRevealAt
+  };
+}
+
 export const useCakeStore = create<CakeStore>()(
   persist(
     (set, get) => ({
       config: DEFAULT_CAKE_CONFIG,
       shareId: null,
       shareUrl: null,
+      shareSlug: '',
+      scheduledRevealAt: null,
       publishing: false,
       error: null,
       revealed: false,
@@ -247,6 +260,12 @@ export const useCakeStore = create<CakeStore>()(
       setMusicEnabled: (enabled) => {
         set({ musicEnabled: enabled });
       },
+      setShareSlug: (slug) => {
+        set({ shareSlug: slug });
+      },
+      setScheduledRevealAt: (scheduledRevealAt) => {
+        set({ scheduledRevealAt });
+      },
       setShareIdentity: (shareId) => {
         set({ shareId, shareUrl: shareId ? `/${shareId}` : null });
       },
@@ -266,12 +285,17 @@ export const useCakeStore = create<CakeStore>()(
         set({ publishing: true, error: null });
 
         try {
+          const publishOptions = buildPublishOptions(get());
           const response = await fetch('/api/cakes', {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json'
             },
-            body: JSON.stringify({ config: get().config })
+            body: JSON.stringify({
+              config: get().config,
+              shareSlug: publishOptions.shareSlug,
+              scheduledRevealAt: publishOptions.scheduledRevealAt
+            })
           });
 
           const payload = (await response.json().catch(() => ({}))) as {
@@ -314,7 +338,9 @@ export const useCakeStore = create<CakeStore>()(
         config: state.config,
         recentDrafts: state.recentDrafts,
         soundEnabled: state.soundEnabled,
-        musicEnabled: state.musicEnabled
+        musicEnabled: state.musicEnabled,
+        shareSlug: state.shareSlug,
+        scheduledRevealAt: state.scheduledRevealAt
       })
     }
   )

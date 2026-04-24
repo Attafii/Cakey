@@ -52,6 +52,8 @@ Add the same values in Vercel project settings under Environment Variables befor
 - Procedural layered cake geometry with customizable frosting color and a more realistic dripping icing shape.
 - Editable cake-body and frosting colors with palette and custom color picker support.
 - Cake-top name and subtitle fields that render as a floating topper above the cake.
+- Scheduled delivery with a live countdown on the share page and a cron-backed release processor for due wishes.
+- Custom share slugs with canonical redirects, so links like `/happy-birthday-aya` stay readable and stable.
 - Real-time microphone blow detection that extinguishes candles.
 - Confetti burst and Framer Motion wish-card reveal after the blow-out threshold is hit.
 - Glassmorphic control panels with 32px radii and blur-heavy styling.

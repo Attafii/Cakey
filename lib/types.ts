@@ -33,10 +33,18 @@ export type SavedCakeDraft = {
   sourcePresetId: string | null;
 };
 
+export type CakePublishOptions = {
+  shareSlug?: string;
+  scheduledRevealAt?: string | null;
+};
+
 export type CakeRecord = {
   id: string;
+  slug: string;
   config: CakeConfig;
   created_at: string;
+  scheduled_for: string | null;
+  released_at: string | null;
 };
 
 export type ShareLink = {

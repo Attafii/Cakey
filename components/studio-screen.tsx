@@ -4,11 +4,14 @@ import dynamic from 'next/dynamic';
 import { useEffect, useState } from 'react';
 import type { ChangeEvent } from 'react';
 import { motion } from 'framer-motion';
+import DatePicker from 'react-datepicker';
+import { isSameDay } from 'date-fns';
 import { CAKE_AVATARS, CAKE_BODY_PALETTE, CAKE_FROSTING_PALETTE, CAKE_PRESETS } from '../lib/cake-config';
 import { useCelebrationAudio } from '../lib/audio';
 import { ControlPanel } from './ui/control-panel';
 import { cn } from '../lib/utils';
 import { useCakeStore } from '../lib/store/cake-store';
+import { buildShareSlugPreview } from '../lib/slug';
 import type { SavedCakeDraft } from '../lib/types';
 
 const CakeCanvas = dynamic(() => import('./scene/cake-canvas').then((module) => module.CakeCanvas), {
@@ -88,6 +91,20 @@ function buildSignatureGlyph(cakeName: string, occasion: string) {
 
 function formatSavedAt(value: string) {
   return new Intl.DateTimeFormat('en', {
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit'
+  }).format(new Date(value));
+}
+
+function formatScheduledRevealAt(value: string | null) {
+  if (!value) {
+    return 'Reveal immediately';
+  }
+
+  return new Intl.DateTimeFormat('en', {
+    weekday: 'short',
     month: 'short',
     day: 'numeric',
     hour: 'numeric',
@@ -308,8 +325,12 @@ export function StudioScreen() {
   const recentDrafts = useCakeStore((state) => state.recentDrafts);
   const soundEnabled = useCakeStore((state) => state.soundEnabled);
   const musicEnabled = useCakeStore((state) => state.musicEnabled);
+  const shareSlug = useCakeStore((state) => state.shareSlug);
+  const scheduledRevealAt = useCakeStore((state) => state.scheduledRevealAt);
   const setSoundEnabled = useCakeStore((state) => state.setSoundEnabled);
   const setMusicEnabled = useCakeStore((state) => state.setMusicEnabled);
+  const setShareSlug = useCakeStore((state) => state.setShareSlug);
+  const setScheduledRevealAt = useCakeStore((state) => state.setScheduledRevealAt);
   const { playSelectCue, playSaveCue, playDuplicateCue, playToggleCue, startMusic, stopMusic } = useCelebrationAudio();
 
   const [publishedLink, setPublishedLink] = useState<string | null>(null);
@@ -336,6 +357,8 @@ export function StudioScreen() {
 
   const selectedAvatar = CAKE_AVATARS.find((avatar) => avatar.id === config.topperAvatar) ?? CAKE_AVATARS[0];
   const signatureGlyph = buildSignatureGlyph(config.cakeName, config.occasion);
+  const previewSlug = buildShareSlugPreview(config.cakeName, config.occasion, shareSlug);
+  const selectedScheduledDate = scheduledRevealAt ? new Date(scheduledRevealAt) : null;
   const playCue = async (cue: () => Promise<void>) => {
     if (!soundEnabled) {
       return;
@@ -679,6 +702,75 @@ export function StudioScreen() {
                   </div>
                 </div>
               ) : null}
+            </div>
+          </ControlPanel>
+
+          <ControlPanel title="Delivery & sharing" subtitle="Choose a memorable link and decide when the wish becomes available.">
+            <div className="space-y-5">
+              <label className="grid gap-2">
+                <div className="flex items-center justify-between gap-4 text-sm text-white/72">
+                  <span>Custom share slug</span>
+                  <span className="font-mono text-xs text-white/45">/{previewSlug}</span>
+                </div>
+                <input
+                  type="text"
+                  value={shareSlug}
+                  onChange={(event) => setShareSlug(event.target.value)}
+                  maxLength={64}
+                  inputMode="url"
+                  autoComplete="off"
+                  autoCapitalize="off"
+                  spellCheck={false}
+                  className="rounded-[24px] border border-white/12 bg-white/6 px-4 py-3 text-sm leading-6 text-white placeholder:text-white/30 outline-none transition focus:border-white/30 focus:ring-2 focus:ring-white/15"
+                  placeholder="happy-birthday-aya"
+                />
+                <p className="text-sm leading-6 text-white/58">
+                  Leave this blank and Cakey will generate a clean slug from the cake name and occasion.
+                </p>
+                <div className="flex flex-wrap items-center gap-3">
+                  <span className="rounded-full border border-white/12 bg-white/6 px-3 py-1 font-mono text-xs tracking-[0.22em] text-white/78">/{previewSlug}</span>
+                  <button
+                    type="button"
+                    onClick={() => setShareSlug('')}
+                    className="rounded-full border border-white/12 bg-white/8 px-3 py-1 text-xs uppercase tracking-[0.24em] text-white transition hover:bg-white/12"
+                  >
+                    Auto-generate
+                  </button>
+                </div>
+              </label>
+
+              <div className="grid gap-2">
+                <div className="flex items-center justify-between gap-4 text-sm text-white/72">
+                  <span>Scheduled reveal</span>
+                  <span className="font-mono text-xs text-white/45">{formatScheduledRevealAt(scheduledRevealAt)}</span>
+                </div>
+                <div className="rounded-[28px] border border-white/12 bg-white/6 p-4">
+                  <DatePicker
+                    selected={selectedScheduledDate}
+                    onChange={(date: Date | null) => setScheduledRevealAt(date ? date.toISOString() : null)}
+                    showTimeSelect
+                    timeIntervals={15}
+                    dateFormat="MMM d, yyyy h:mm aa"
+                    minDate={new Date()}
+                    filterTime={(time) => !selectedScheduledDate || !isSameDay(selectedScheduledDate, new Date()) || time.getTime() >= Date.now()}
+                    placeholderText="Pick a reveal date and time"
+                    className="w-full rounded-[24px] border border-white/12 bg-white/6 px-4 py-3 text-sm leading-6 text-white placeholder:text-white/30 outline-none transition focus:border-white/30 focus:ring-2 focus:ring-white/15"
+                    wrapperClassName="w-full"
+                    popperClassName="cakey-datepicker-popper"
+                  />
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+                    <p className="text-sm leading-6 text-white/58">The wish stays locked until the chosen moment, then the candle reveal can begin.</p>
+                    <button
+                      type="button"
+                      onClick={() => setScheduledRevealAt(null)}
+                      disabled={!scheduledRevealAt}
+                      className="rounded-full border border-white/12 bg-white/8 px-3 py-1 text-xs uppercase tracking-[0.24em] text-white transition hover:bg-white/12 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      Clear schedule
+                    </button>
+                  </div>
+                </div>
+              </div>
             </div>
           </ControlPanel>
 

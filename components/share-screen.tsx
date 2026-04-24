@@ -2,7 +2,7 @@
 
 import dynamic from 'next/dynamic';
 import { AnimatePresence, motion } from 'framer-motion';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import type { CakeRecord } from '../lib/types';
 import { ControlPanel } from './ui/control-panel';
 import { WishCard } from './ui/wish-card';
@@ -36,13 +36,32 @@ export function ShareScreen({ initialRecord }: ShareScreenProps) {
   const config = useCakeStore((state) => state.config);
   const revealed = useCakeStore((state) => state.revealed);
   const shareId = useCakeStore((state) => state.shareId);
+  const [now, setNow] = useState(() => Date.now());
   const { playBlowCue, playRevealCue, playToggleCue, startMusic, stopMusic } = useCelebrationAudio();
+  const scheduledForValue = initialRecord.scheduled_for;
+  const scheduledFor = scheduledForValue ? new Date(scheduledForValue) : null;
+  const revealLocked = Boolean(scheduledFor && now < scheduledFor.getTime());
+  const scheduledLabel = formatScheduledRevealAt(scheduledForValue);
+  const countdownLabel = scheduledFor ? formatCountdown(scheduledFor.getTime() - now) : null;
 
   useEffect(() => {
     hydrateConfig(initialRecord.config);
-    setShareIdentity(initialRecord.id);
+    setShareIdentity(initialRecord.slug ?? initialRecord.id);
     setRevealed(false);
-  }, [hydrateConfig, initialRecord.config, initialRecord.id, setRevealed, setShareIdentity]);
+  }, [hydrateConfig, initialRecord.config, initialRecord.id, initialRecord.slug, setRevealed, setShareIdentity]);
+
+  useEffect(() => {
+    if (!scheduledFor) {
+      return;
+    }
+
+    const tick = () => setNow(Date.now());
+
+    tick();
+    const interval = window.setInterval(tick, 1000);
+
+    return () => window.clearInterval(interval);
+  }, [scheduledForValue]);
 
   useEffect(() => {
     if (!musicEnabled) {
@@ -84,18 +103,34 @@ export function ShareScreen({ initialRecord }: ShareScreenProps) {
             </p>
           </motion.div>
 
-          <ControlPanel title="Blow to unlock" subtitle="Microphone input is monitored in real time to detect a strong exhale over the candle flames.">
+          <ControlPanel
+            title="Blow to unlock"
+            subtitle={
+              revealLocked
+                ? 'This wish is scheduled for a later delivery, so the microphone stays paused until the reveal time.'
+                : 'Microphone input is monitored in real time to detect a strong exhale over the candle flames.'
+            }
+          >
             <div className="space-y-4">
+              {scheduledFor ? (
+                <div className="rounded-[24px] border border-white/10 bg-white/6 p-4">
+                  <p className="text-[0.64rem] uppercase tracking-[0.34em] text-white/45">Scheduled delivery</p>
+                  <p className="mt-2 text-sm leading-6 text-white/72">Unlocks on {scheduledLabel}.</p>
+                  <p className="mt-3 font-display text-3xl text-white">{revealLocked ? countdownLabel : 'Ready now'}</p>
+                </div>
+              ) : null}
               <p className="text-sm leading-6 text-white/70">
-                Enable the microphone, then blow toward the candle flames. A confetti burst and glass card appear only after the burn-out threshold is detected.
+                {revealLocked
+                  ? 'The candles become interactive once the scheduled delivery time arrives.'
+                  : 'Enable the microphone, then blow toward the candle flames. A confetti burst and glass card appear only after the burn-out threshold is detected.'}
               </p>
               <button
                 type="button"
                 onClick={start}
-                disabled={listening || revealed}
+                disabled={listening || revealed || revealLocked}
                 className="inline-flex items-center justify-center rounded-full border border-white/14 bg-white px-5 py-3 text-sm font-medium text-slate-950 transition hover:scale-[1.01] hover:bg-white/95 disabled:cursor-not-allowed disabled:opacity-60"
               >
-                {revealed ? 'Wish unlocked' : listening ? 'Listening…' : 'Enable microphone'}
+                {revealed ? 'Wish unlocked' : revealLocked ? 'Waiting for schedule' : listening ? 'Listening…' : 'Enable microphone'}
               </button>
               <div className="space-y-2">
                 <div className="flex items-center justify-between text-sm text-white/70">
@@ -203,4 +238,44 @@ function ToggleRow({ label, description, enabled, onChange }: ToggleRowProps) {
       </span>
     </button>
   );
+}
+
+function formatScheduledRevealAt(value: string | null) {
+  if (!value) {
+    return 'Reveal immediately';
+  }
+
+  return new Intl.DateTimeFormat('en', {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit'
+  }).format(new Date(value));
+}
+
+function formatCountdown(millisecondsUntilReveal: number) {
+  const totalSeconds = Math.max(0, Math.floor(millisecondsUntilReveal / 1000));
+  const days = Math.floor(totalSeconds / 86400);
+  const hours = Math.floor((totalSeconds % 86400) / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = totalSeconds % 60;
+
+  const parts = [];
+
+  if (days > 0) {
+    parts.push(`${days}d`);
+  }
+
+  if (days > 0 || hours > 0) {
+    parts.push(`${hours}h`);
+  }
+
+  if (days > 0 || hours > 0 || minutes > 0) {
+    parts.push(`${minutes}m`);
+  }
+
+  parts.push(`${seconds}s`);
+
+  return parts.join(' ');
 }
