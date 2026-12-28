@@ -1,71 +1,10 @@
-<svg width="512" height="512" viewBox="0 0 512 512" fill="none" xmlns="http://www.w3.org/2000/svg">
-  <defs>
-    <linearGradient id="bg" x1="96" y1="40" x2="416" y2="472" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#F9D36A" />
-      <stop offset="0.5" stop-color="#F58BC8" />
-      <stop offset="1" stop-color="#8EC0F2" />
-    </linearGradient>
-    <linearGradient id="cake" x1="180" y1="190" x2="332" y2="390" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#FFF8F2" />
-      <stop offset="1" stop-color="#EFD7C7" />
-    </linearGradient>
-    <linearGradient id="frost" x1="172" y1="154" x2="340" y2="286" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#F8B7D0" />
-      <stop offset="1" stop-color="#E48FD5" />
-    </linearGradient>
-  </defs>
-  <rect x="32" y="32" width="448" height="448" rx="112" fill="#090C14" />
-  <rect x="48" y="48" width="416" height="416" rx="96" fill="url(#bg)" opacity="0.18" />
-  <ellipse cx="256" cy="392" rx="116" ry="22" fill="#000000" fill-opacity="0.28" />
-  <rect x="148" y="282" width="216" height="104" rx="30" fill="url(#cake)" />
-  <rect x="160" y="252" width="192" height="54" rx="27" fill="url(#frost)" />
-  <rect x="174" y="214" width="164" height="42" rx="21" fill="#FFF7EC" />
-  <path d="M184 252C200 242 208 226 208 208C208 188 196 174 196 160C196 145 208 132 224 132C240 132 252 145 252 160C252 174 240 188 240 208C240 226 248 242 264 252" stroke="#FFD166" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" />
-  <path d="M236 252C252 242 260 226 260 208C260 188 248 174 248 160C248 145 260 132 276 132C292 132 304 145 304 160C304 174 292 188 292 208C292 226 300 242 316 252" stroke="#FFD166" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" />
-  <path d="M216 252C232 242 240 226 240 208C240 188 228 174 228 160C228 145 240 132 256 132C272 132 284 145 284 160C284 174 272 188 272 208C272 226 280 242 296 252" stroke="#FFF4C4" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" />
-  <circle cx="256" cy="118" r="18" fill="#FF7A59" />
-  <circle cx="214" cy="344" r="8" fill="#8EDBCC" />
-  <circle cx="304" cy="338" r="8" fill="#FFF4C4" />
-  <circle cx="188" cy="328" r="6" fill="#FFFFFF" fill-opacity="0.7" />
-  <circle cx="324" cy="320" r="6" fill="#FFFFFF" fill-opacity="0.7" />
-</svg><svg width="64" height="64" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
-  <defs>
-    <linearGradient id="bg" x1="10" y1="6" x2="56" y2="58" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#111726" />
-      <stop offset="1" stop-color="#05070c" />
-    </linearGradient>
-    <linearGradient id="cake" x1="20" y1="26" x2="46" y2="52" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#f58bc8" />
-      <stop offset="1" stop-color="#d67ad5" />
-    </linearGradient>
-    <linearGradient id="frosting" x1="20" y1="18" x2="44" y2="34" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#fff8ef" />
-      <stop offset="1" stop-color="#f3e0cf" />
-    </linearGradient>
-    <linearGradient id="candle" x1="30" y1="12" x2="35" y2="28" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#ffe7a6" />
-      <stop offset="1" stop-color="#ffd166" />
-    </linearGradient>
-    <linearGradient id="flame" x1="32" y1="6" x2="32" y2="18" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#fff9cf" />
-      <stop offset="0.55" stop-color="#ffb84d" />
-      <stop offset="1" stop-color="#ff7a59" />
-    </linearGradient>
-  </defs>
-  <rect width="64" height="64" rx="16" fill="url(#bg)" />
-  <circle cx="50" cy="14" r="7" fill="#8edbcc" fill-opacity="0.14" />
-  <circle cx="15" cy="18" r="8" fill="#f6b1c7" fill-opacity="0.14" />
-  <circle cx="49" cy="49" r="10" fill="#ffd166" fill-opacity="0.12" />
-  <ellipse cx="32" cy="49" rx="16" ry="4" fill="#000000" fill-opacity="0.35" />
-  <path d="M18 37C18 33.6863 20.6863 31 24 31H40C43.3137 31 46 33.6863 46 37V42C46 45.3137 43.3137 48 40 48H24C20.6863 48 18 45.3137 18 42V37Z" fill="url(#cake)" />
-  <path d="M20 30C20 26.6863 22.6863 24 26 24H38C41.3137 24 44 26.6863 44 30C44 31.1046 43.1046 32 42 32H22C20.8954 32 20 31.1046 20 30Z" fill="url(#frosting)" />
-  <path d="M24 24.2C24 21.8806 25.8806 20 28.2 20H35.8C38.1194 20 40 21.8806 40 24.2C40 25.2032 39.2032 26 38.2 26H25.8C24.7968 26 24 25.2032 24 24.2Z" fill="#ffffff" fill-opacity="0.62" />
-  <path d="M30.5 13.5C30.5 11.0147 32.0147 9 34.5 9C36.9853 9 38.5 11.0147 38.5 13.5C38.5 15.9853 36.9853 18 34.5 18C32.0147 18 30.5 15.9853 30.5 13.5Z" fill="url(#flame)" />
-  <rect x="33.15" y="17.5" width="2.7" height="13.5" rx="1.35" fill="url(#candle)" />
-  <rect x="33.6" y="20.5" width="1.8" height="1.8" rx="0.9" fill="#ffffff" fill-opacity="0.56" />
-  <circle cx="24" cy="38" r="1.2" fill="#fff7ef" />
-  <circle cx="29" cy="41" r="1.2" fill="#ffd166" />
-  <circle cx="35" cy="39" r="1.2" fill="#8edbcc" />
-  <circle cx="40" cy="41" r="1.2" fill="#fff7ef" />
-  <path d="M23.4 34.1C24.2 33.1 25.2 32.6 26.4 32.4" stroke="#ffffff" stroke-opacity="0.35" stroke-width="1.2" stroke-linecap="round" />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Cakey">
+  <rect width="64" height="64" rx="15" fill="#153c35"/>
+  <ellipse cx="32" cy="50" rx="23" ry="3" fill="#c9a971"/>
+  <rect x="13" y="35" width="38" height="13" rx="4" fill="#b85b66"/>
+  <path d="M13 37V34Q32 30 51 34V37Q46 41 41 37T31 37T21 37T13 37" fill="#fff2da"/>
+  <rect x="20" y="25" width="24" height="9" rx="3" fill="#cd8c82"/>
+  <path d="M20 28V24Q32 21 44 24V28Q38 32 32 28T20 28" fill="#fff2da"/>
+  <rect x="30" y="14" width="4" height="10" rx="2" fill="#efcc90"/>
+  <path d="M32 12C26 9 32 4 32 4C33 7 38 10 32 12" fill="#fff1ae"/>
 </svg>

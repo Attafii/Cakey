@@ -6,6 +6,7 @@ type BlowDetectionState = {
   start: () => Promise<void>;
   stop: () => void;
   listening: boolean;
+  starting: boolean;
   level: number;
   error: string | null;
 };
@@ -81,6 +82,10 @@ function createNoiseBurst(audioContext: AudioContext, duration: number, volume: 
 
 export function useBlowDetection(onBlow: () => void): BlowDetectionState {
   const [listening, setListening] = useState(false);
+  const [starting, setStarting] = useState(false);
+  const generation = useRef(0);
+  const pending = useRef(false);
+  const timeout = useRef<number | null>(null);
   const [level, setLevel] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const audioContextRef = useRef<AudioContext | null>(null);
@@ -95,29 +100,34 @@ export function useBlowDetection(onBlow: () => void): BlowDetectionState {
   }, [onBlow]);
 
   const cleanup = useCallback(() => {
-    if (rafRef.current !== null) {
-      cancelAnimationFrame(rafRef.current);
-      rafRef.current = null;
-    }
-
+    generation.current += 1;
+    pending.current = false;
+    if (timeout.current !== null) window.clearTimeout(timeout.current);
+    timeout.current = null;
+    if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
+    rafRef.current = null;
     analyserRef.current = null;
-
-    if (streamRef.current) {
-      streamRef.current.getTracks().forEach((track) => track.stop());
-      streamRef.current = null;
-    }
-
-    if (audioContextRef.current) {
-      void audioContextRef.current.close();
-      audioContextRef.current = null;
-    }
-
+    streamRef.current?.getTracks().forEach((track) => track.stop());
+    streamRef.current = null;
+    const context = audioContextRef.current;
+    audioContextRef.current = null;
+    if (context && context.state !== 'closed') void context.close().catch(() => undefined);
     blowStreakRef.current = 0;
+    setStarting(false);
     setListening(false);
     setLevel(0);
   }, []);
 
-  useEffect(() => cleanup, [cleanup]);
+  useEffect(() => {
+    const hidden = () => { if (document.hidden) cleanup(); };
+    document.addEventListener('visibilitychange', hidden);
+    window.addEventListener('pagehide', cleanup);
+    return () => {
+      document.removeEventListener('visibilitychange', hidden);
+      window.removeEventListener('pagehide', cleanup);
+      cleanup();
+    };
+  }, [cleanup]);
 
   const stop = useCallback(() => {
     cleanup();
@@ -125,83 +135,68 @@ export function useBlowDetection(onBlow: () => void): BlowDetectionState {
   }, [cleanup]);
 
   const start = useCallback(async () => {
-    if (listening) {
+    if (streamRef.current || pending.current) return;
+    if (!navigator.mediaDevices?.getUserMedia || !window.AudioContext) {
+      setError('Microphone unavailable. Use the tap button instead.');
       return;
     }
-
-    if (!navigator.mediaDevices?.getUserMedia) {
-      setError('Microphone monitoring is not supported in this browser.');
-      return;
-    }
-
+    const request = ++generation.current;
+    pending.current = true;
+    setStarting(true);
+    setError(null);
+    timeout.current = window.setTimeout(() => {
+      cleanup();
+      setError('Microphone timed out. You can tap to blow out the candles.');
+    }, 45_000);
     try {
-      setError(null);
-
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const AudioContextClass = window.AudioContext;
-
-      if (!AudioContextClass) {
-        throw new Error('Web Audio API is not available in this browser.');
+      if (request !== generation.current) {
+        stream.getTracks().forEach((track) => track.stop());
+        return;
       }
-
-      const audioContext = new AudioContextClass();
+      streamRef.current = stream;
+      const audioContext = new window.AudioContext();
+      audioContextRef.current = audioContext;
       await audioContext.resume();
+      if (request !== generation.current) return;
 
       const analyser = audioContext.createAnalyser();
       analyser.fftSize = 1024;
-
-      const source = audioContext.createMediaStreamSource(stream);
-      source.connect(analyser);
-
-      audioContextRef.current = audioContext;
+      audioContext.createMediaStreamSource(stream).connect(analyser);
       analyserRef.current = analyser;
-      streamRef.current = stream;
+      pending.current = false;
+      setStarting(false);
       setListening(true);
 
       const samples = new Uint8Array(analyser.frequencyBinCount);
-      const threshold = 0.18;
-      const requiredStreak = 7;
-
       const loop = () => {
         const activeAnalyser = analyserRef.current;
-        if (!activeAnalyser) {
-          return;
-        }
-
+        if (!activeAnalyser || request !== generation.current) return;
         activeAnalyser.getByteTimeDomainData(samples);
-
-        let sumSquares = 0;
-        for (let index = 0; index < samples.length; index += 1) {
-          const normalized = (samples[index] - 128) / 128;
-          sumSquares += normalized * normalized;
+        let squares = 0;
+        for (const sample of samples) {
+          const normalized = (sample - 128) / 128;
+          squares += normalized * normalized;
         }
-
-        const rms = Math.sqrt(sumSquares / samples.length);
+        const rms = Math.sqrt(squares / samples.length);
         setLevel(rms);
-
-        if (rms > threshold) {
-          blowStreakRef.current += 1;
-        } else {
-          blowStreakRef.current = Math.max(0, blowStreakRef.current - 1);
-        }
-
-        if (blowStreakRef.current >= requiredStreak) {
-          onBlowRef.current();
+        blowStreakRef.current = rms > 0.18 ? blowStreakRef.current + 1 : Math.max(0, blowStreakRef.current - 1);
+        if (blowStreakRef.current >= 7) {
           stop();
+          onBlowRef.current();
           return;
         }
-
         rafRef.current = window.requestAnimationFrame(loop);
       };
-
       rafRef.current = window.requestAnimationFrame(loop);
-    } catch (caughtError) {
+    } catch {
+      if (request !== generation.current) return;
       cleanup();
-      setError(caughtError instanceof Error ? caughtError.message : 'Microphone access was denied.');
+      setError('Microphone could not start. You can tap to blow out the candles.');
     }
-  }, [cleanup, listening, stop]);
+  }, [cleanup, stop]);
 
-  return { start, stop, listening, level, error };
+  return { start, stop, listening, starting, level, error };
 }
 
 export function useCelebrationAudio(): CelebrationAudioState {

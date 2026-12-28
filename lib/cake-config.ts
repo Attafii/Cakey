@@ -219,13 +219,21 @@ function isAvatarId(value: unknown): value is CakeConfig['topperAvatar'] {
   return CAKE_AVATARS.some((avatar) => avatar.id === value);
 }
 
+function finiteNumber(value: unknown, fallback: number) {
+  return typeof value === 'number' && Number.isFinite(value) ? value : fallback;
+}
+
 export function normalizeCakeConfig(config: Partial<CakeConfig> = {}): CakeConfig {
-  const metalness = typeof config.metalness === 'number' ? config.metalness : DEFAULT_CAKE_CONFIG.metalness;
-  const roughness = typeof config.roughness === 'number' ? config.roughness : DEFAULT_CAKE_CONFIG.roughness;
+  const metalness = finiteNumber(config.metalness, DEFAULT_CAKE_CONFIG.metalness);
+  const roughness = finiteNumber(config.roughness, DEFAULT_CAKE_CONFIG.roughness);
 
   return {
-    layers: clamp(Math.round(config.layers ?? DEFAULT_CAKE_CONFIG.layers), 1, 8),
-    candles: clamp(Math.round(config.candles ?? DEFAULT_CAKE_CONFIG.candles), 1, 12),
+    sceneStyle: config.sceneStyle === 'horizon' || config.sceneStyle === 'starlight' || config.sceneStyle === 'confetti' || config.sceneStyle === 'fireworks' ? config.sceneStyle : 'studio',
+    bannerScale: clamp(finiteNumber(config.bannerScale, 1), 0.8, 1.5),
+    celebrationFx: config.celebrationFx === 'none' || config.celebrationFx === 'fireworks' ? config.celebrationFx : 'confetti',
+    layers: clamp(Math.round(finiteNumber(config.layers, DEFAULT_CAKE_CONFIG.layers)), 1, 8),
+    ...(config.garnish === 'pearls' || config.garnish === 'berries' || config.garnish === 'minimal' ? { garnish: config.garnish } : {}),
+    candles: clamp(Math.round(finiteNumber(config.candles, DEFAULT_CAKE_CONFIG.candles)), 1, 12),
     frostingColor: typeof config.frostingColor === 'string' && config.frostingColor.trim() ? config.frostingColor : DEFAULT_CAKE_CONFIG.frostingColor,
     cakeColor: typeof config.cakeColor === 'string' && config.cakeColor.trim() ? config.cakeColor : DEFAULT_CAKE_CONFIG.cakeColor,
     metalness: clamp(metalness, 0, 1),

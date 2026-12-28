@@ -1,5 +1,9 @@
 export type CakeConfig = {
   layers: number;
+  sceneStyle?: 'studio' | 'horizon' | 'starlight' | 'confetti' | 'fireworks';
+  bannerScale?: number;
+  celebrationFx?: 'none' | 'confetti' | 'fireworks';
+  garnish?: 'auto' | 'pearls' | 'berries' | 'minimal';
   candles: number;
   frostingColor: string;
   cakeColor: string;

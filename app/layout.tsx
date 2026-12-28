@@ -15,7 +15,7 @@ const sans = Space_Grotesk({
   weight: ['400', '500', '700']
 });
 
-const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000').replace(/\/$/, '');
+import { siteUrl } from '../lib/site-url';
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
@@ -24,7 +24,7 @@ export const metadata: Metadata = {
     default: 'Cakey | Create a Cake Online',
     template: '%s | Cakey'
   },
-  description: 'Create a cake online with Cakey, a 3D birthday cake maker for custom themes, reveal-ready wishes, and shareable celebration links.',
+  description: 'Design a personalized 3D cake online with Cakey. Choose a theme, editable banner, background and secret wish, then send an unlisted gift link.',
   keywords: ['create a cake online', 'birthday cake maker', 'making a birthday cake', 'custom birthday cake', 'online cake designer', 'cake studio'],
   robots: {
     index: true,
@@ -42,7 +42,7 @@ export const metadata: Metadata = {
   },
   openGraph: {
     title: 'Cakey | Create a Cake Online',
-    description: 'Create a cake online with Cakey, a 3D birthday cake maker for custom themes, reveal-ready wishes, and shareable celebration links.',
+    description: 'Design a personalized 3D cake online with Cakey. Choose a theme, editable banner, background and secret wish, then send an unlisted gift link.',
     type: 'website',
     url: '/',
     siteName: 'Cakey',
@@ -51,14 +51,17 @@ export const metadata: Metadata = {
   twitter: {
     card: 'summary_large_image',
     title: 'Cakey | Create a Cake Online',
-    description: 'Create a cake online with Cakey, a 3D birthday cake maker for custom themes, reveal-ready wishes, and shareable celebration links.',
+    description: 'Design a personalized 3D cake online with Cakey. Choose a theme, editable banner, background and secret wish, then send an unlisted gift link.',
     images: ['/opengraph-image']
   }
 };
 
+const themeBootstrap = `(function(){var p;try{p=localStorage.getItem('cakey-ui-theme')}catch(e){};var t=p==='light'||p==='dark'?p:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.dataset.theme=t})()`;
+
 export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
   return (
-    <html lang="en" className={`${display.variable} ${sans.variable}`}>
+    <html lang="en" className={`${display.variable} ${sans.variable}`} suppressHydrationWarning>
+      <head><script dangerouslySetInnerHTML={{ __html: themeBootstrap }} /></head>
       <body>
         <div className="min-h-screen bg-ink text-white">
           {children}

@@ -50,7 +50,9 @@ type CakeStore = {
   hydrateConfig: (config: Partial<CakeConfig>) => void;
   applyPreset: (presetId: string) => void;
   setLayers: (layers: number) => void;
+  setSceneOptions: (patch: Pick<Partial<CakeConfig>, 'sceneStyle' | 'bannerScale' | 'celebrationFx'>) => void;
   setCandles: (candles: number) => void;
+  setGarnish: (garnish: CakeConfig['garnish']) => void;
   setFrostingColor: (color: string) => void;
   setCakeColor: (color: string) => void;
   setMetalness: (metalness: number) => void;
@@ -159,11 +161,17 @@ export const useCakeStore = create<CakeStore>()(
 
         set({ config: normalizeCakeConfig({ ...DEFAULT_CAKE_CONFIG, ...preset.config, themeId: preset.id }) });
       },
+      setSceneOptions: (patch) => {
+        set((state) => ({ config: mergeConfig(state.config, patch) }));
+      },
       setLayers: (layers) => {
         set((state) => ({ config: mergeConfig(state.config, { layers }) }));
       },
       setCandles: (candles) => {
         set((state) => ({ config: mergeConfig(state.config, { candles }) }));
+      },
+      setGarnish: (garnish) => {
+        set((state) => ({ config: mergeConfig(state.config, { garnish }) }));
       },
       setFrostingColor: (frostingColor) => {
         set((state) => ({ config: mergeConfig(state.config, { frostingColor }) }));

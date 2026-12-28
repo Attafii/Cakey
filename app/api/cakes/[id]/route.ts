@@ -1,28 +1,45 @@
 import { NextResponse } from 'next/server';
-import { fetchCakeConfig } from '../../../../lib/supabase/repository';
+import { GIFT_RESPONSE_HEADERS } from '../../../../lib/share-contract';
+import { checkGiftLimit } from '../../../../lib/supabase/gift-limits';
+import { canonicalGiftPhoto } from '../../../../lib/supabase/gift-photo';
+import { previewGift, revealGift } from '../../../../lib/supabase/gift-service';
+import { findGift, isGiftKey } from '../../../../lib/supabase/repository';
 
 export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
 
-type CakeRouteProps = {
-  params: {
-    id: string;
-  };
-};
+type CakeRoute = { params: Promise<{ id: string }> };
 
-export async function GET(_request: Request, { params }: CakeRouteProps) {
+async function respond(request: Request, { params }: CakeRoute, reveal: boolean) {
+  const json = (body: object, status: number) => NextResponse.json(body, { status, headers: GIFT_RESPONSE_HEADERS });
+  const missing = () => json({ error: 'Gift not found.' }, 404);
+  const { id } = await params;
+  if (!isGiftKey(id)) return missing();
   try {
-    const record = await fetchCakeConfig(params.id);
-
-    if (!record) {
-      return NextResponse.json({ error: 'Cake config not found.' }, { status: 404 });
+    const limit = await checkGiftLimit(request.headers, 'read');
+    if (limit === 'limited') return json({ error: 'Please wait a little before reopening this gift.' }, 429);
+    if (limit === 'unavailable') return json({ error: 'Gift is temporarily unavailable.' }, 503);
+    const gift = await findGift(id);
+    if (!gift) return missing();
+    const now = Date.now();
+    if (!reveal) return json(previewGift(gift, now), 200);
+    const unlocked = revealGift(gift, now);
+    if (!unlocked) return json(previewGift(gift, now), 423);
+    if (unlocked.config.topperMode === 'photo') {
+      const photo = await canonicalGiftPhoto(unlocked.config.topperImage, true);
+      unlocked.config.topperImage = photo;
+      if (photo === null) unlocked.config.topperMode = 'avatar';
     }
-
-    return NextResponse.json({
-      ...record,
-      shareUrl: `/${record.slug}`
-    });
-  } catch (error) {
-    const message = error instanceof Error ? error.message : 'Unable to fetch cake config.';
-    return NextResponse.json({ error: message }, { status: 500 });
+    return json(unlocked, 200);
+  } catch {
+    return json({ error: 'Gift is temporarily unavailable.' }, 503);
   }
+}
+
+export function GET(request: Request, context: CakeRoute) {
+  return respond(request, context, false);
+}
+
+export function POST(request: Request, context: CakeRoute) {
+  return respond(request, context, true);
 }

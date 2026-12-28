@@ -1,66 +1,33 @@
 # Cakey
 
-Cakey is a glassmorphic 3D gift experience for the attafii.dev ecosystem. It lets a sender customize a birthday cake in a Next.js 14 studio, store the config in Supabase, and share a unique URL that only reveals the message after the recipient blows out the candles in the 3D scene.
+Cakey lets you decorate a 3D cake and send it to someone as a gift. Recipients can blow into the microphone or tap to extinguish the candles and open the wish.
 
-## Stack
+## Local development
 
-- Next.js 14 App Router
-- React Three Fiber and @react-three/drei
-- Zustand for shared UI and scene state
-- Tailwind CSS for the glassmorphic interface
-- Framer Motion for UI and wish-card animation
-- Supabase for storing and loading cake configs
+1. Install with `npm ci`.
+2. For share-link tests, copy `.env.example` to `.env.local` and point it at an **isolated development or staging Supabase database**, never production.
+3. Apply all migrations in order. `0003_private_gift_links.sql` is required for the current API; there is no fall back to public table access.
+4. Start the studio with `npm run dev`. To test gift creation locally, set `CAKEY_LOCAL_FIXTURES=1` solely for an isolated local fixture environment. Each local request goes into the same durable local test bucket.
+5. Run `npm test`, `npm run lint`, `npx tsc --noEmit`, and `npm run build`.
 
-## Routes
+Use a distinct randomly generated `CAKEY_RATE_KEY` (at least 32 characters) for each environment, and keep it and `SUPABASE_SERVICE_ROLE_KEY` server-only. Configure `SUPABASE_URL` and `NEXT_PUBLIC_SITE_URL` for each deployment. Vercel supplies the trusted ingress IP for the durable quota service; unrecognized hosts fail closed unless they are explicitly in fixture-only development mode. The app does not require an anonymous Supabase key.
 
-- `/` is the cake studio.
-- `/:id` loads a shared wish experience.
-- `/api/cakes` creates a new cake config.
-- `/api/cakes/[id]` retrieves a stored cake config.
+## Share links and scheduled reveals
 
-## Local Setup
+- `POST /api/cakes` publishes a gift and returns an opaque link. Anyone with that full link can see the gift after its scheduled time; it is not identity-based access.
+- The share page renders a generic shell. `GET /api/cakes/[id]` returns only the schedule status before the server unlock, then the cake preview without the wish or photo.
+- `POST /api/cakes/[id]` delivers the private wish and photo only at or after the server-side reveal time. Candles are a recipient interaction, not an authorization factor. There are no background cron jobs or delivery emails.
+- Historical URLs keep working and old database rows remain intact. Existing custom aliases are still potentially guessable. Migration removes direct anonymous table access but cannot make previously shared or indexed URLs secret. Legacy unsupported photo strings stay stored, but are not loaded in recipient browsers.
+- New photos use a size-limited locally encoded JPEG. The server validates dimensions and format, decodes and re-encodes JPEGs without metadata, and never fetches an image URL. No browser microphone stream is stored or sent to a server.
 
-1. Install dependencies.
+## Release gates and rollback
 
-```bash
-npm install
-```
+Before applying the migration outside a test database, confirm the project and database, take a verified backup, and rehearse with synthetic fixtures in a staging database. Check existing exact legacy link resolution, anonymous table denial, configured Vercel ingress quotas, both sides of an exact scheduled reveal, and mobile/desktop recipient flows. Set both server-only environment variables before routing production traffic to this release.
 
-2. Copy `.env.example` to `.env.local` and set the Supabase values.
+Use a roll-forward fix or a pre-verified application rollback that still enforces private recipient reads and reveal gating. Reverting to the previously public application behavior or restoring the old anonymous database grants would reopen the privacy problem; do not silently do so. Pause gift publishing or temporarily put affected gift routes into maintenance if needed to protect recipients.
 
-3. Create the Supabase table by running `supabase/migrations/0001_create_cake_configs.sql` and `supabase/migrations/0002_add_slug_and_schedule.sql`.
-
-4. Start the app.
+For an isolated PostgreSQL/WASM rehearsal, install `@electric-sql/pglite` in a temporary directory (not in this app) and run:
 
 ```bash
-npm run dev
+node scripts/test-private-gift-migration.mjs /path/to/node_modules/@electric-sql/pglite/dist/index.js
 ```
-
-## Environment Variables
-
-- `SUPABASE_URL`
-- `NEXT_PUBLIC_SUPABASE_URL`  
-	`SUPABASE_URL` is preferred for server-side code; `NEXT_PUBLIC_SUPABASE_URL` remains supported for compatibility.
-- `NEXT_PUBLIC_SUPABASE_ANON_KEY`
-- `SUPABASE_SERVICE_ROLE_KEY`
-- `NEXT_PUBLIC_SITE_URL`
-
-Add the same values in Vercel project settings under Environment Variables before deploying the share-link API.
-
-## What’s Implemented
-
-- Procedural layered cake geometry with customizable frosting color and a more realistic dripping icing shape.
-- Editable cake-body and frosting colors with palette and custom color picker support.
-- Cake-top name and subtitle fields that render as a floating topper above the cake.
-- Scheduled delivery with a live countdown on the share page and a cron-backed release processor for due wishes.
-- Custom share slugs with canonical redirects, so links like `/happy-birthday-aya` stay readable and stable.
-- Real-time microphone blow detection that extinguishes candles.
-- Confetti burst and Framer Motion wish-card reveal after the blow-out threshold is hit.
-- Glassmorphic control panels with 32px radii and blur-heavy styling.
-- Orbit, zoom, and pan controls so users can inspect the entire cake in the editor.
-- Supabase-backed JSON storage and unique shareable URLs.
-
-## Notes
-
-- The share URL is generated as `/${slug}`. If the live database is still on the legacy schema without `cake_configs.slug`, the API falls back to `/${id}` until the migration is applied.
-- The microphone experience requires a user gesture to start, which is why the shared page has an explicit enable button.

@@ -1,14 +1,8 @@
 import { NextResponse } from 'next/server';
-import { releaseDueCakeConfigs } from '../../../../lib/supabase/scheduler';
+import { GIFT_RESPONSE_HEADERS } from '../../../../lib/share-contract';
 
-export const runtime = 'nodejs';
-
-export async function POST() {
-  try {
-    const result = await releaseDueCakeConfigs();
-    return NextResponse.json(result, { status: 200 });
-  } catch (error) {
-    const message = error instanceof Error ? error.message : 'Unable to process scheduled cake deliveries.';
-    return NextResponse.json({ error: message }, { status: 500 });
-  }
+export function POST() {
+  return NextResponse.json({ error: 'This endpoint has been retired.' }, { status: 410, headers: GIFT_RESPONSE_HEADERS });
 }
+
+export const GET = POST;

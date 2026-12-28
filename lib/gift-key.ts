@@ -1,0 +1,1 @@
+export const isGiftKey = (key: string) => /^[a-zA-Z0-9_-]{1,96}$/.test(key);

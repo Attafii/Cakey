@@ -1,16 +1,21 @@
 'use client';
 
 import dynamic from 'next/dynamic';
-import { useEffect, useState } from 'react';
+import NextImage from 'next/image';
+import { useEffect, useRef, useState } from 'react';
 import type { ChangeEvent } from 'react';
-import { motion } from 'framer-motion';
-import { CAKE_AVATARS, CAKE_BODY_PALETTE, CAKE_FROSTING_PALETTE, CAKE_PRESETS } from '../lib/cake-config';
+
+import { CAKE_AVATARS, CAKE_BODY_PALETTE, CAKE_FROSTING_PALETTE, CAKE_PRESETS, normalizeCakeConfig } from '../lib/cake-config';
 import { useCelebrationAudio } from '../lib/audio';
 import { ControlPanel } from './ui/control-panel';
+import { ThemeToggle } from './ui/theme-toggle';
+
 import { cn } from '../lib/utils';
 import { useCakeStore } from '../lib/store/cake-store';
-import { buildShareSlugPreview } from '../lib/slug';
-import type { SavedCakeDraft } from '../lib/types';
+import { getLocalTopperPhoto } from '../lib/topper-photo';
+import type { CakeConfig, SavedCakeDraft } from '../lib/types';
+
+const RecipientRehearsal = dynamic(() => import('./recipient-rehearsal').then((module) => module.RecipientRehearsal), { ssr: false });
 
 const CakeCanvas = dynamic(() => import('./scene/cake-canvas').then((module) => module.CakeCanvas), {
   ssr: false,
@@ -72,7 +77,7 @@ function SwatchButton({ color, active, label, onSelect }: SwatchProps) {
       aria-pressed={active}
       onClick={() => onSelect(color)}
       className={cn(
-        'h-10 w-10 rounded-full border transition duration-200',
+        'h-11 w-11 rounded-full border transition duration-200',
         active ? 'border-white/80 shadow-[0_0_0_4px_rgba(255,255,255,0.12)]' : 'border-white/15 hover:border-white/50'
       )}
       style={{ backgroundColor: color }}
@@ -121,6 +126,9 @@ function formatDateTimeLocalValue(value: Date) {
 }
 
 async function resizeTopperPhoto(file: File) {
+  if (!['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif'].includes(file.type) || file.size > 12_000_000) {
+    throw new Error('Choose a JPEG, PNG, WebP, GIF, or AVIF image under 12 MB.');
+  }
   const sourceUrl = URL.createObjectURL(file);
 
   try {
@@ -132,7 +140,7 @@ async function resizeTopperPhoto(file: File) {
       loadedImage.src = sourceUrl;
     });
 
-    const size = 1024;
+    const size = 512;
     const canvas = document.createElement('canvas');
     canvas.width = size;
     canvas.height = size;
@@ -152,7 +160,11 @@ async function resizeTopperPhoto(file: File) {
     context.fillRect(0, 0, size, size);
     context.drawImage(image, drawX, drawY, drawWidth, drawHeight);
 
-    return canvas.toDataURL('image/jpeg', 0.9);
+    for (const quality of [0.84, 0.74, 0.62, 0.49, 0.37]) {
+      const encoded = canvas.toDataURL('image/jpeg', quality);
+      if (getLocalTopperPhoto(encoded) && encoded.length <= 149_500) return encoded;
+    }
+    throw new Error('That photo is too detailed to use as a topper. Try a smaller photo.');
   } finally {
     URL.revokeObjectURL(sourceUrl);
   }
@@ -170,12 +182,20 @@ function PresetCard({ preset, active, onSelect }: PresetCardProps) {
       type="button"
       onClick={() => onSelect(preset.id)}
       className={cn(
-        'group relative overflow-hidden rounded-[28px] border p-4 text-left transition duration-200',
+        'atelier-preset group relative overflow-hidden rounded-xl border p-3 text-left transition duration-200',
         active ? 'border-white/30 bg-white/12 shadow-[0_0_0_1px_rgba(255,255,255,0.12)]' : 'border-white/12 bg-white/6 hover:border-white/24 hover:bg-white/8'
       )}
-      style={active ? { boxShadow: `0 0 0 1px ${preset.accent}44 inset` } : undefined}
+      aria-pressed={active}
     >
-      <span className="absolute inset-x-0 top-0 h-1.5" style={{ background: `linear-gradient(90deg, ${preset.accent}, rgba(255,255,255,0.08))` }} />
+      <svg aria-hidden="true" className="atelier-preset-art" viewBox="0 0 120 76" style={{background: `radial-gradient(ellipse at 50% 25%, ${preset.accent}38, #0c1d1a)`}}>
+        <ellipse cx="60" cy="65" rx="37" ry="5" fill="#d5b986"/>
+        <rect x="29" y="45" width="62" height="17" rx="5" fill={preset.config.cakeColor ?? '#e5b39b'} />
+        <path d="M29 49Q39 54 49 48T69 48T91 49V44Q60 37 29 44Z" fill={preset.config.frostingColor ?? '#fff1da'}/>
+        <rect x="39" y="31" width="42" height="14" rx="4" fill={preset.config.cakeColor ?? '#e5b39b'}/>
+        <path d="M39 34Q46 38 53 34T67 34T81 34V30Q60 26 39 30Z" fill={preset.config.frostingColor ?? '#fff1da'}/>
+        <rect x="58" y="15" width="4" height="15" rx="2" fill="#fff1d6"/>
+        <path d="M60 13C56 10 59 5 60 5C61 8 64 10 60 13" fill="#ffdb79"/>
+      </svg>
       <div className="flex items-start justify-between gap-4">
         <div>
           <p className="text-[0.62rem] uppercase tracking-[0.34em] text-white/45">{preset.category === 'core' ? 'Core theme' : 'Seasonal pack'}</p>
@@ -186,7 +206,7 @@ function PresetCard({ preset, active, onSelect }: PresetCardProps) {
       <p className="mt-3 text-sm leading-6 text-white/62">{preset.description}</p>
       <div className="mt-4 flex items-center justify-between text-[0.62rem] uppercase tracking-[0.28em] text-white/45">
         <span>{active ? 'Applied' : 'Use theme'}</span>
-        <span>{preset.id.replace(/-/g, ' ')}</span>
+
       </div>
     </button>
   );
@@ -311,6 +331,10 @@ export function StudioScreen() {
   const publish = useCakeStore((state) => state.publish);
   const applyPreset = useCakeStore((state) => state.applyPreset);
   const setLayers = useCakeStore((state) => state.setLayers);
+  const setSceneOptions = useCakeStore((state) => state.setSceneOptions);
+  const [previewSeed, setPreviewSeed] = useState(0);
+  const [rehearsal, setRehearsal] = useState<{config: CakeConfig; scheduledFor: string | null} | null>(null);
+  const rehearsalTrigger = useRef<HTMLButtonElement>(null);
   const setCandles = useCakeStore((state) => state.setCandles);
   const setFrostingColor = useCakeStore((state) => state.setFrostingColor);
   const setCakeColor = useCakeStore((state) => state.setCakeColor);
@@ -324,6 +348,7 @@ export function StudioScreen() {
   const setTopperMode = useCakeStore((state) => state.setTopperMode);
   const setTopperAvatar = useCakeStore((state) => state.setTopperAvatar);
   const setTopperImage = useCakeStore((state) => state.setTopperImage);
+  const setGarnish = useCakeStore((state) => state.setGarnish);
   const saveCurrentDraft = useCakeStore((state) => state.saveCurrentDraft);
   const duplicateCurrentDraft = useCakeStore((state) => state.duplicateCurrentDraft);
   const duplicateDraft = useCakeStore((state) => state.duplicateDraft);
@@ -333,11 +358,11 @@ export function StudioScreen() {
   const recentDrafts = useCakeStore((state) => state.recentDrafts);
   const soundEnabled = useCakeStore((state) => state.soundEnabled);
   const musicEnabled = useCakeStore((state) => state.musicEnabled);
-  const shareSlug = useCakeStore((state) => state.shareSlug);
+
   const scheduledRevealAt = useCakeStore((state) => state.scheduledRevealAt);
   const setSoundEnabled = useCakeStore((state) => state.setSoundEnabled);
   const setMusicEnabled = useCakeStore((state) => state.setMusicEnabled);
-  const setShareSlug = useCakeStore((state) => state.setShareSlug);
+
   const setScheduledRevealAt = useCakeStore((state) => state.setScheduledRevealAt);
   const { playSelectCue, playSaveCue, playDuplicateCue, playToggleCue, startMusic, stopMusic } = useCelebrationAudio();
 
@@ -367,7 +392,7 @@ export function StudioScreen() {
 
   const selectedAvatar = CAKE_AVATARS.find((avatar) => avatar.id === config.topperAvatar) ?? CAKE_AVATARS[0];
   const signatureGlyph = buildSignatureGlyph(config.cakeName, config.occasion);
-  const previewSlug = buildShareSlugPreview(config.cakeName, config.occasion, shareSlug);
+
   const playCue = async (cue: () => Promise<void>) => {
     if (!soundEnabled) {
       return;
@@ -481,8 +506,8 @@ export function StudioScreen() {
       setTopperMode('photo');
       setActionNote('Photo topper uploaded');
       await playCue(playSelectCue);
-    } catch {
-      setActionNote('Could not read that photo');
+    } catch (error) {
+      setActionNote(error instanceof Error ? error.message : 'Could not read that photo');
     }
   };
 
@@ -509,82 +534,40 @@ export function StudioScreen() {
   };
 
   return (
-    <main className="relative isolate min-h-screen overflow-x-hidden px-4 py-6 sm:px-6 lg:px-8">
-      <div className="mx-auto grid max-w-7xl gap-6 lg:grid-cols-[minmax(340px,440px)_1fr] lg:items-start">
-        <div className="order-2 space-y-5 lg:order-1">
-          <motion.div
-            initial={{ opacity: 0, y: 18 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.05, type: 'spring', stiffness: 120, damping: 18 }}
-            className="rounded-[36px] border border-white/12 bg-white/8 p-6 shadow-glass backdrop-blur-xl"
-          >
-            <div className="flex items-start justify-between gap-6">
-              <div>
-                <p className="text-xs uppercase tracking-[0.34em] text-white/45">Birthday cake maker</p>
-                <h1 className="mt-3 font-display text-5xl tracking-tight text-white sm:text-6xl">Create a cake online with Cakey</h1>
-                <p className="mt-4 max-w-md text-sm leading-6 text-white/68">
-                  Design a birthday cake online with polished 3D themes, custom toppers, and reveal-ready wishes that are easy to share.
-                </p>
-              </div>
-              <div className="hidden rounded-[28px] border border-white/12 bg-white/6 px-4 py-3 text-right sm:block">
-                <p className="text-[0.62rem] uppercase tracking-[0.28em] text-white/42">Workspace</p>
-                <p className="mt-2 font-display text-3xl text-white">{recentDrafts.length}</p>
-                <p className="text-xs text-white/55">saved drafts</p>
-              </div>
-            </div>
-          </motion.div>
-
-          <section className="rounded-[36px] border border-white/12 bg-white/8 p-6 shadow-glass backdrop-blur-xl">
-            <div className="grid gap-6 xl:grid-cols-[1.08fr_0.92fr]">
-              <div>
-                <p className="text-xs uppercase tracking-[0.34em] text-white/45">SEO guide</p>
-                <h2 className="mt-3 font-display text-3xl leading-tight text-white sm:text-4xl">Create a cake online for birthdays, anniversaries, and reveal moments.</h2>
-                <p className="mt-4 text-sm leading-7 text-white/68">
-                  Cakey is a birthday cake maker for people searching for creating a cake online or making a birthday cake fast. Start from a preset, tailor the colors and topper, and publish a shareable link that feels polished on desktop and mobile.
-                </p>
-                <div className="mt-5 flex flex-wrap gap-2">
-                  <span className="rounded-full border border-white/12 bg-white/6 px-3 py-1 text-xs uppercase tracking-[0.24em] text-white/60">Birthday cake maker</span>
-                  <span className="rounded-full border border-white/12 bg-white/6 px-3 py-1 text-xs uppercase tracking-[0.24em] text-white/60">Create a cake online</span>
-                  <span className="rounded-full border border-white/12 bg-white/6 px-3 py-1 text-xs uppercase tracking-[0.24em] text-white/60">Making a birthday cake</span>
-                  <span className="rounded-full border border-white/12 bg-white/6 px-3 py-1 text-xs uppercase tracking-[0.24em] text-white/60">Custom reveal links</span>
-                </div>
-              </div>
-
-              <div className="grid gap-3">
-                <article className="rounded-[24px] border border-white/10 bg-white/6 p-4">
-                  <h3 className="font-display text-xl text-white">Create a cake online</h3>
-                  <p className="mt-2 text-sm leading-6 text-white/62">Start with a birthday preset, edit the frosting, and add candles without fighting a complex editor.</p>
-                </article>
-                <article className="rounded-[24px] border border-white/10 bg-white/6 p-4">
-                  <h3 className="font-display text-xl text-white">Birthday cake maker</h3>
-                  <p className="mt-2 text-sm leading-6 text-white/62">Personalize the topper, dedicate the plaque, and keep the design elegant enough for a shared celebration page.</p>
-                </article>
-                <article className="rounded-[24px] border border-white/10 bg-white/6 p-4">
-                  <h3 className="font-display text-xl text-white">Search-friendly reveal links</h3>
-                  <p className="mt-2 text-sm leading-6 text-white/62">Publish a clean URL, schedule the reveal, and give search engines a clear, canonical version of each cake.</p>
-                </article>
-              </div>
-            </div>
-
-            <div className="mt-6 grid gap-3 md:grid-cols-3">
-              <article className="rounded-[24px] border border-white/10 bg-white/6 p-4">
-                <p className="text-[0.62rem] uppercase tracking-[0.32em] text-white/45">FAQ</p>
-                <h3 className="mt-2 font-display text-lg text-white">Can I create a birthday cake online?</h3>
-                <p className="mt-2 text-sm leading-6 text-white/62">Yes. Choose a preset, customize the cake, and publish a shareable celebration page.</p>
-              </article>
-              <article className="rounded-[24px] border border-white/10 bg-white/6 p-4">
-                <p className="text-[0.62rem] uppercase tracking-[0.32em] text-white/45">FAQ</p>
-                <h3 className="mt-2 font-display text-lg text-white">Is Cakey good for making a birthday cake fast?</h3>
-                <p className="mt-2 text-sm leading-6 text-white/62">Yes. Birthday presets and quick customization keep the process focused and simple.</p>
-              </article>
-              <article className="rounded-[24px] border border-white/10 bg-white/6 p-4">
-                <p className="text-[0.62rem] uppercase tracking-[0.32em] text-white/45">FAQ</p>
-                <h3 className="mt-2 font-display text-lg text-white">Can I share a custom cake link?</h3>
-                <p className="mt-2 text-sm leading-6 text-white/62">Yes. Cakey generates a clean slug and can schedule the wish for a future reveal.</p>
-              </article>
-            </div>
+    <main className="atelier-main relative isolate min-h-screen">
+      <a href="#create" className="skip-to-studio">Skip to cake editor</a>
+      <header className="atelier-header">
+        <a className="atelier-brand" href="#top" aria-label="Cakey home"><span className="atelier-brand-mark" aria-hidden="true">✦</span><span>Cakey<span className="atelier-brand-dot">.</span></span></a>
+        <nav aria-label="Site navigation"><a href="#create">The collection</a><a href="#share">Send a gift</a></nav>
+        <div className="atelier-header-actions"><ThemeToggle /><a className="atelier-header-cta" href="#create">Create a cake <span aria-hidden="true">↗</span></a></div>
+      </header>
+      <div id="top" className="atelier-layout">
+        <section className="atelier-intro">
+          <div className="atelier-eyebrow"><span className="atelier-dot" /> A little magic, made by you</div>
+          <h1>Make a wish.<br/><em>Send a little<br className="atelier-break"/> magic.</em></h1>
+          <p>Create a cake online for someone you love. Design the details, write a hidden wish, and send a surprise they can open from anywhere.</p>
+          <div className="atelier-intro-actions">
+            <a className="atelier-primary" href="#create">Create your cake <span aria-hidden="true">↗</span></a>
+            <a className="atelier-link" href="#create">Explore the styles <span aria-hidden="true">↓</span></a>
+          </div>
+        </section>
+          <section className="atelier-steps" aria-label="How it works">
+            <div><span>01</span><strong>Make it theirs</strong><small>Pick a seasonal design and shape.</small></div>
+            <div><span>02</span><strong>Write a wish</strong><small>Personalize the banner and hidden note.</small></div>
+            <div><span>03</span><strong>Send some joy</strong><small>A private link, a surprise to open.</small></div>
           </section>
+        <aside id="cake-preview" className="atelier-preview" aria-label="Live cake preview">
+          <div className="atelier-stage-top"><span><i/> Live atelier</span><span>{config.layers} {config.layers === 1 ? 'tier' : 'tiers'} · {config.candles} candles</span></div>
+          {rehearsal ? <div className="absolute inset-0 grid place-items-center bg-[#142e25] text-white/75">Recipient rehearsal is open.</div> : <CakeCanvas previewSeed={previewSeed} />}
+          <div className="atelier-stage-caption"><strong>{config.occasion || 'A little celebration'}</strong><span>Drag to rotate · Scroll or pinch to zoom</span></div>
+        </aside>
+        <div className="atelier-editor">
+          <nav className="atelier-editor-nav" aria-label="Cake creation stages">
+            <a href="#create"><span>01</span>Create</a><a href="#decorate"><span>02</span>Decorate</a><a href="#message"><span>03</span>Message</a><a href="#share"><span>04</span>Share</a>
+          </nav>
+          <p className="atelier-note" role="status" aria-live="polite">{actionNote ?? 'Your design stays on this device until you generate a link.'}</p>
 
+          <section className="atelier-step" id="create"><header><span>01</span><h2>Choose the mood</h2></header>
           <ControlPanel title="Preset themes" subtitle="Start from a polished mood and refine from there.">
             <div className="grid gap-3 sm:grid-cols-2">
               {CAKE_PRESETS.map((preset) => (
@@ -592,7 +575,97 @@ export function StudioScreen() {
               ))}
             </div>
           </ControlPanel>
+</section>
+          <section className="atelier-step" id="decorate"><header><span>02</span><h2>Make it yours</h2></header>
+          <ControlPanel title="Cake structure" subtitle="Adjust the silhouette, frosting finish, and the base colors.">
+            <div className="space-y-5">
+              <SliderField label="Layers" value={config.layers} min={1} max={8} step={1} onChange={setLayers} />
+              <SliderField label="Candles" value={config.candles} min={1} max={12} step={1} onChange={setCandles} />
+              <SliderField label="Board shimmer" value={config.metalness} min={0} max={1} step={0.01} suffix="" onChange={setMetalness} />
+              <SliderField label="Frosting matte finish" value={config.roughness} min={0} max={1} step={0.01} suffix="" onChange={setRoughness} />
+              <label className="grid gap-2 text-sm text-white/72">
+                Garnish
+                <select aria-label="Garnish" value={config.garnish ?? 'auto'} onChange={(event) => {
+                  const value = event.currentTarget.value;
+                  if (value === 'auto' || value === 'minimal' || value === 'pearls' || value === 'berries') setGarnish(value);
+                }} className="min-h-11 rounded-2xl border border-white/15 bg-[#25202d] px-4 text-white">
+                  <option value="auto">Match the theme</option>
+                  <option value="pearls">Sugar pearls</option>
+                  <option value="berries">Berries and leaves</option>
+                  <option value="minimal">Just piped cream</option>
+                </select>
+              </label>
 
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-sm text-white/72">Frosting</span>
+                  <span className="font-mono text-xs text-white/45">{config.frostingColor}</span>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {CAKE_FROSTING_PALETTE.map((color) => (
+                    <SwatchButton key={color} color={color} active={config.frostingColor === color} label="Select frosting color" onSelect={setFrostingColor} />
+                  ))}
+                  <label className="flex h-11 items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 text-xs text-white/60 transition hover:border-white/30">
+                    <span>Pick</span>
+                    <input
+                      type="color"
+                      value={config.frostingColor}
+                      onChange={(event) => setFrostingColor(event.target.value)}
+                      aria-label="Custom frosting color"
+                      className="h-6 w-6 cursor-pointer rounded-full border-0 bg-transparent p-0"
+                    />
+                  </label>
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-sm text-white/72">Cake body</span>
+                  <span className="font-mono text-xs text-white/45">{config.cakeColor}</span>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {CAKE_BODY_PALETTE.map((color) => (
+                    <SwatchButton key={color} color={color} active={config.cakeColor === color} label="Select cake body color" onSelect={setCakeColor} />
+                  ))}
+                  <label className="flex h-11 items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 text-xs text-white/60 transition hover:border-white/30">
+                    <span>Pick</span>
+                    <input
+                      type="color"
+                      value={config.cakeColor}
+                      onChange={(event) => setCakeColor(event.target.value)}
+                      aria-label="Custom cake body color"
+                      className="h-6 w-6 cursor-pointer rounded-full border-0 bg-transparent p-0"
+                    />
+                  </label>
+                </div>
+              </div>
+
+            </div>
+          </ControlPanel>
+          <ControlPanel title="The atmosphere" subtitle="Choose the scene, then preview a short celebration before sending.">
+            <div className="scene-option-grid">
+              {(['studio','horizon','starlight','confetti','fireworks'] as const).map((style) => (
+                <button key={style} type="button" className="scene-option" data-style={style}
+                  aria-pressed={(config.sceneStyle ?? 'studio') === style} onClick={() => setSceneOptions({sceneStyle:style})}>
+                  <span className="scene-option-swatch" aria-hidden="true" /><span>{({studio:'Velvet studio',horizon:'Golden horizon',starlight:'Starlight',confetti:'Party confetti',fireworks:'Midnight fireworks'})[style]}</span>
+                </button>
+              ))}
+            </div>
+            <label className="grid gap-2 text-sm text-white/80">Reveal celebration
+              <select aria-label="Reveal celebration" value={config.celebrationFx ?? 'confetti'} className="min-h-11 rounded-lg border border-white/15 bg-[#263b34] px-3"
+                onChange={(event) => { const value = event.currentTarget.value; if(value === 'none' || value === 'confetti' || value === 'fireworks') setSceneOptions({celebrationFx:value}); }}>
+                <option value="none">None</option><option value="confetti">Confetti</option><option value="fireworks">Fireworks</option>
+              </select>
+            </label>
+            <button type="button" className="atelier-secondary" disabled={config.celebrationFx === 'none'} onClick={() => {
+              const preview = document.getElementById('cake-preview');
+              if (preview && (preview.getBoundingClientRect().top < 0 || preview.getBoundingClientRect().bottom > window.innerHeight)) preview.scrollIntoView({block:'center',behavior:'instant'});
+              requestAnimationFrame(() => setPreviewSeed((seed) => seed + 1));
+            }}>Preview celebration</button>
+          </ControlPanel>
+
+</section>
+          <section className="atelier-step" id="message"><header><span>03</span><h2>Say something sweet</h2></header>
           <ControlPanel title="Personalization" subtitle="Names, ages, occasion tags, and the dedication line that appears on the plaque.">
             <div className="grid gap-4 sm:grid-cols-2">
               <label className="grid gap-2 sm:col-span-1">
@@ -671,7 +744,6 @@ export function StudioScreen() {
               </label>
             </div>
           </ControlPanel>
-
           <ControlPanel title="Topper style" subtitle="Choose a signature seal, an avatar badge, or a photo topper.">
             <div className="space-y-4">
               <div className="grid gap-3 sm:grid-cols-3">
@@ -683,8 +755,8 @@ export function StudioScreen() {
               <div className="rounded-[28px] border border-white/10 bg-white/6 p-4">
                 <div className="flex items-center gap-4">
                     <div className="flex h-20 w-20 flex-none items-center justify-center overflow-hidden rounded-[24px] border border-white/12 bg-white/10 text-white shadow-[0_12px_30px_rgba(0,0,0,0.18)]">
-                    {config.topperMode === 'photo' && config.topperImage ? (
-                      <img src={config.topperImage} alt="Uploaded topper preview" className="h-full w-full object-cover" />
+                    {config.topperMode === 'photo' && getLocalTopperPhoto(config.topperImage) ? (
+                      <NextImage src={getLocalTopperPhoto(config.topperImage) ?? ''} unoptimized width={512} height={512} alt="Uploaded topper preview" className="h-full w-full object-cover" />
                     ) : config.topperMode === 'avatar' ? (
                       <span className="font-display text-4xl leading-none text-white">{selectedAvatar.glyph}</span>
                     ) : (
@@ -757,8 +829,8 @@ export function StudioScreen() {
 
                   <div className="grid gap-3 sm:grid-cols-[88px_1fr] sm:items-center">
                     <div className="grid h-20 w-20 place-items-center overflow-hidden rounded-[26px] border border-white/12 bg-white/8">
-                      {config.topperImage ? (
-                        <img src={config.topperImage} alt="Topper photo preview" className="h-full w-full object-cover" />
+                      {getLocalTopperPhoto(config.topperImage) ? (
+                        <NextImage src={getLocalTopperPhoto(config.topperImage) ?? ''} unoptimized width={512} height={512} alt="Topper photo preview" className="h-full w-full object-cover" />
                       ) : (
                         <span className="font-display text-3xl text-white/55">+</span>
                       )}
@@ -770,41 +842,13 @@ export function StudioScreen() {
                 </div>
               ) : null}
             </div>
+          <SliderField label="Banner size" value={config.bannerScale ?? 1} min={0.8} max={1.5} step={0.05} suffix="×" onChange={(value) => setSceneOptions({bannerScale:value})} />
           </ControlPanel>
-
-          <ControlPanel title="Delivery & sharing" subtitle="Choose a memorable link and decide when the wish becomes available.">
+</section>
+          <section className="atelier-step" id="share"><header><span>04</span><h2>Send the surprise</h2></header>
+          <ControlPanel title="Delivery & sharing" subtitle="Create a private link and decide when the wish becomes available.">
             <div className="space-y-5">
-              <label className="grid gap-2">
-                <div className="flex items-center justify-between gap-4 text-sm text-white/72">
-                  <span>Custom share slug</span>
-                  <span className="font-mono text-xs text-white/45">/{previewSlug}</span>
-                </div>
-                <input
-                  type="text"
-                  value={shareSlug}
-                  onChange={(event) => setShareSlug(event.target.value)}
-                  maxLength={64}
-                  inputMode="url"
-                  autoComplete="off"
-                  autoCapitalize="off"
-                  spellCheck={false}
-                  className="rounded-[24px] border border-white/12 bg-white/6 px-4 py-3 text-sm leading-6 text-white placeholder:text-white/30 outline-none transition focus:border-white/30 focus:ring-2 focus:ring-white/15"
-                  placeholder="happy-birthday-aya"
-                />
-                <p className="text-sm leading-6 text-white/58">
-                  Leave this blank and Cakey will generate a clean slug from the cake name and occasion.
-                </p>
-                <div className="flex flex-wrap items-center gap-3">
-                  <span className="rounded-full border border-white/12 bg-white/6 px-3 py-1 font-mono text-xs tracking-[0.22em] text-white/78">/{previewSlug}</span>
-                  <button
-                    type="button"
-                    onClick={() => setShareSlug('')}
-                    className="rounded-full border border-white/12 bg-white/8 px-3 py-1 text-xs uppercase tracking-[0.24em] text-white transition hover:bg-white/12"
-                  >
-                    Auto-generate
-                  </button>
-                </div>
-              </label>
+              <p className="text-sm leading-6 text-white/62">Cakey creates a random link that does not include the recipient’s name. Share it only with the people you want to open the gift.</p>
 
               <div className="grid gap-2">
                 <div className="flex items-center justify-between gap-4 text-sm text-white/72">
@@ -836,58 +880,10 @@ export function StudioScreen() {
               </div>
             </div>
           </ControlPanel>
-
-          <ControlPanel title="Cake structure" subtitle="Adjust the silhouette, frosting finish, and the base colors.">
+          <ControlPanel title="Save and send" subtitle="Keep a draft on this device or create your private gift link.">
+            <button ref={rehearsalTrigger} type="button" className="atelier-secondary" onClick={() => setRehearsal({config: normalizeCakeConfig(config), scheduledFor: scheduledRevealAt})}>Preview as recipient</button>
+            <p className="text-sm text-white/72">Rehearse opening your surprise on this device, without publishing a link.</p>
             <div className="space-y-5">
-              <SliderField label="Layers" value={config.layers} min={1} max={8} step={1} onChange={setLayers} />
-              <SliderField label="Candles" value={config.candles} min={1} max={12} step={1} onChange={setCandles} />
-              <SliderField label="Metalness" value={config.metalness} min={0} max={1} step={0.01} suffix="" onChange={setMetalness} />
-              <SliderField label="Roughness" value={config.roughness} min={0} max={1} step={0.01} suffix="" onChange={setRoughness} />
-
-              <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="text-sm text-white/72">Frosting</span>
-                  <span className="font-mono text-xs text-white/45">{config.frostingColor}</span>
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  {CAKE_FROSTING_PALETTE.map((color) => (
-                    <SwatchButton key={color} color={color} active={config.frostingColor === color} label="Select frosting color" onSelect={setFrostingColor} />
-                  ))}
-                  <label className="flex h-10 items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 text-xs text-white/60 transition hover:border-white/30">
-                    <span>Pick</span>
-                    <input
-                      type="color"
-                      value={config.frostingColor}
-                      onChange={(event) => setFrostingColor(event.target.value)}
-                      aria-label="Custom frosting color"
-                      className="h-6 w-6 cursor-pointer rounded-full border-0 bg-transparent p-0"
-                    />
-                  </label>
-                </div>
-              </div>
-
-              <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="text-sm text-white/72">Cake body</span>
-                  <span className="font-mono text-xs text-white/45">{config.cakeColor}</span>
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  {CAKE_BODY_PALETTE.map((color) => (
-                    <SwatchButton key={color} color={color} active={config.cakeColor === color} label="Select cake body color" onSelect={setCakeColor} />
-                  ))}
-                  <label className="flex h-10 items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 text-xs text-white/60 transition hover:border-white/30">
-                    <span>Pick</span>
-                    <input
-                      type="color"
-                      value={config.cakeColor}
-                      onChange={(event) => setCakeColor(event.target.value)}
-                      aria-label="Custom cake body color"
-                      className="h-6 w-6 cursor-pointer rounded-full border-0 bg-transparent p-0"
-                    />
-                  </label>
-                </div>
-              </div>
-
               <div className="mt-4 flex flex-wrap gap-3">
                 <button
                   type="button"
@@ -971,7 +967,6 @@ export function StudioScreen() {
               </div>
             </div>
           </ControlPanel>
-
           <ControlPanel title="Sound mood" subtitle="Tiny cues and a soft loop make the studio feel deliberate instead of noisy.">
             <div className="space-y-3">
               <ToggleRow
@@ -988,12 +983,21 @@ export function StudioScreen() {
               />
             </div>
           </ControlPanel>
-        </div>
-
-        <div className="order-1 relative min-h-[42rem] overflow-hidden rounded-[32px] border border-white/12 bg-white/5 shadow-glass lg:fixed lg:right-8 lg:top-6 lg:z-20 lg:h-[calc(100vh-3rem)] lg:min-h-[46rem] lg:w-[clamp(28rem,40vw,46rem)] lg:order-2 lg:self-start">
-          <CakeCanvas />
+</section>
         </div>
       </div>
+      <div className="atelier-below-editor">
+          <section className="atelier-faq" aria-label="Frequently asked questions">
+            <h2>A little more about Cakey</h2>
+            <details><summary>Can I create a birthday cake online with Cakey?</summary><p>Yes. Start with a preset, customize the frosting, candles, topper and message, then generate a shareable cake link.</p></details>
+            <details><summary>Is Cakey a good birthday cake maker for fast setups?</summary><p>The birthday-ready themes let you make a polished gift in just a few edits.</p></details>
+            <details><summary>Can I share a custom cake link?</summary><p>Cakey generates a private, random link that is not indexed. Anyone with the link can view the gift after any scheduled reveal time, so share it only with your intended recipients.</p></details>
+            <details><summary>Does scheduling send the gift automatically?</summary><p>No. Scheduling controls when the surprise unlocks. You still need to send the private link yourself.</p></details>
+            <details><summary>Does the recipient need a microphone or a 3D-capable device?</summary><p>No. The recipient can tap to open the wish without a microphone. If 3D is unavailable, Cakey provides an illustrated cake preview.</p></details>
+          </section>
+      </div>
+      {rehearsal && <RecipientRehearsal config={rehearsal.config} scheduledFor={rehearsal.scheduledFor} onClose={() => {setRehearsal(null); requestAnimationFrame(() => rehearsalTrigger.current?.focus({preventScroll:true}));}} />}
+      <footer className="atelier-footer"><span>Cakey · made for little celebrations</span><a href="#top">Back to top ↑</a></footer>
     </main>
   );
 }
